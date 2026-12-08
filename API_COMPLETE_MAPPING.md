@@ -477,7 +477,7 @@
 | 251 | POST | `/api/block/appendHeadingChildren` | block | `appendHeadingChildren` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:300` |
 | 252 | POST | `/api/block/updateTaskListItemMarker` | block | `updateTaskListItemMarker` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:301` |
 | 253 | POST | `/api/block/batchUpdateTaskListItemMarker` | block | `batchUpdateTaskListItemMarker` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:302` |
-| 254 | POST | `/api/file/getFile` | file | `getFile` | ✓ |  |  | 条件可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/kernel/client.ts`<br>`tool-direct:src/tools/file/handlers.ts`<br>`ui:src/ui/components/ToolPuppy.svelte`<br>`ui:src/ui/setting/mcp-config/TelemetryPanel.svelte`<br>`ui:src/ui/setting/mcp-config/telemetry-panel-logic.ts` | 见官方 API 文档 | `kernel/api/router.go:304` |
+| 254 | POST | `/api/file/getFile` | file | `getFile` | ✓ |  |  | 条件可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/kernel/client.ts`<br>`tool-direct:src/tools/file/handlers.ts`<br>`ui:src/ui/components/ToolPuppy.svelte`<br>`ui:src/ui/setting/mcp-config/telemetry-panel-logic.ts` | 见官方 API 文档 | `kernel/api/router.go:304` |
 | 255 | POST | `/api/file/putFile` | file | `putFile` | ✓ | ✓ | ✓ | 不可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/core/help.ts`<br>`core:src/kernel/client.ts`<br>`ui:src/ui/setting/mcp-config/TelemetryPanel.svelte` | 见官方 API 文档 | `kernel/api/router.go:305` |
 | 256 | POST | `/api/file/copyFile` | file | `copyFile` | ✓ | ✓ | ✓ | 不可用 | 内部 | ✓ | — | 未知（内部） | `kernel/api/router.go:306` |
 | 257 | POST | `/api/file/globalCopyFiles` | file | `globalCopyFiles` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:307` |
