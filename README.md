@@ -32,7 +32,7 @@
 </p>
 <p align="center"><sub>An agent has just tidied up a weekly review. The file tree shows what it may touch, the Document Diff dock shows what it changed, and the mascot reports the last tool call.</sub></p>
 
-> **Latest: v0.7.1.** MCP HTTP and Kernel sessions now default to a 24-hour idle timeout, configurable in minutes (0 disables idle expiry). Also fixes the usage statistics panel getting stuck loading. Thanks to @lagunazeng for reporting [#74](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/issues/74). See the [changelog](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md) for earlier releases.
+> **Latest: v0.7.2.** Adds `document export_single_html`, which exports a note with its images, formulas, and local interactive pages as one offline HTML file; MCP settings add configuration presets for 10 popular clients. CLI is now v0.3.1. See the [changelog](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md) for earlier releases.
 
 ## Highlights
 

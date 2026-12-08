@@ -2,6 +2,12 @@
 
 本文件记录项目的主要版本变更。
 
+## v0.7.2 - 2026-12-08
+
+- `document` 新增 `export_single_html`：把一篇笔记的正文、图片、表格、公式和嵌入的本地交互网页导出为单个离线 HTML，保存到工作空间 `/temp/export`，站内与网页链接保留；CLI 对应 `document export-single-html`
+- MCP 设置页新增 Antigravity、Claude Desktop、Gemini CLI、Qwen Code、VS Code (Copilot)、Windsurf、Trae、Cline、Roo Code、Zed 共 10 个客户端的配置预设，通用 JSON 预设注明适用的 Cursor 等客户端
+- CLI 同步提升至 v0.3.1
+
 ## v0.7.1 - 2026-11-08
 
 - 将 MCP HTTP 与 Kernel 会话的默认空闲超时从 30 分钟延长至 24 小时，减少长时间工作流和定时任务因空闲断连；感谢 [@lagunazeng](https://github.com/lagunazeng) 在 [#74](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/issues/74) 中反馈

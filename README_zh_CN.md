@@ -32,7 +32,7 @@
 </p>
 <p align="center"><sub>AI 刚整理完一篇周复盘：文件树显示它能操作的范围，文档 Diff 列出它改了什么，猫猫报告最近一次工具调用。</sub></p>
 
-> **最新版本 v0.7.1**：MCP HTTP 与 Kernel 会话默认空闲超时延长至 24 小时，可在设置中按分钟调整（0 关闭空闲过期）；修复使用统计面板持续加载的问题。感谢 @lagunazeng 反馈 [#74](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/issues/74)。更早的版本见[更新日志](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md)。
+> **最新版本 v0.7.2**：新增 `document export_single_html`，把笔记连同图片、公式和本地交互网页导出为单个离线 HTML；MCP 设置页新增 10 个热门客户端的配置预设。CLI 同步提升至 v0.3.1。更早的版本见[更新日志](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md)。
 
 ## 亮点
 
