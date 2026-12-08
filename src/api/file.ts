@@ -95,3 +95,9 @@ export async function setImageAlpha(
 ): Promise<unknown> {
     return client.requestWrite('/api/asset/setImageAlpha', { path, alpha });
 }
+
+
+/** List the names already in a workspace directory without reading its files. */
+export async function readWorkspaceDirectory(client: SiYuanClient, path: string): Promise<{ name: string }[]> {
+    return client.requestRead('/api/file/readDir', { path });
+}

@@ -65,11 +65,11 @@ describe('API audit', () => {
         expect(model.permissionChanges).toHaveLength(11);
         expect(model.production).toHaveLength(38);
         expect(model.plugin.tools).toHaveLength(14);
-        expect(model.actions).toHaveLength(139);
-        expect(model.backendLiterals.size).toBe(152);
-        expect(model.validBackend).toHaveLength(151);
+        expect(model.actions).toHaveLength(140);
+        expect(model.backendLiterals.size).toBe(153);
+        expect(model.validBackend).toHaveLength(152);
         expect(model.invalidBackend).toEqual(['/api/asset/setImageAlpha']);
-        expect([...model.toolDirectOnly.keys()]).toEqual(['/api/file/readDir']);
+        expect([...model.toolDirectOnly.keys()]).toEqual([]);
 
         const mapping = fs.readFileSync(path.resolve('API_MCP_MAPPING.md'), 'utf8');
         const mappedActions = new Set([...mapping.matchAll(/^\| `([a-z_]+\.[a-z_]+)` \|/gm)].map((match) => match[1]));

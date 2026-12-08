@@ -29,7 +29,7 @@ export interface SiYuanClient {
     setToken(token: string): void;
     getBaseUrl(): string;
     getAuthHeaders(): Record<string, string>;
-    requestResource(path: string): Promise<Pick<Response, 'ok' | 'status' | 'statusText' | 'text'>>;
+    requestResource(path: string): Promise<Pick<Response, 'ok' | 'status' | 'statusText' | 'text' | 'arrayBuffer'>>;
     requestRead<T>(endpoint: string, data?: object, maxResponseBytes?: number): Promise<T>;
     requestWrite<T>(endpoint: string, data?: object): Promise<T>;
     requestFormDataRead<T>(endpoint: string, formData: FormData): Promise<T>;
@@ -114,7 +114,7 @@ export class HttpSiYuanClient implements SiYuanClient {
     }
 
     /** Authenticated workspace resource read, shared with the kernel adapter. */
-    async requestResource(path: string): Promise<Pick<Response, 'ok' | 'status' | 'statusText' | 'text'>> {
+    async requestResource(path: string): Promise<Pick<Response, 'ok' | 'status' | 'statusText' | 'text' | 'arrayBuffer'>> {
         return this.fetchWithTimeout(`${this.baseUrl}${path}`, {
             method: 'GET', headers: this.getAuthHeaders(),
         }, 'read', true);
@@ -274,9 +274,15 @@ export class HttpSiYuanClient implements SiYuanClient {
                 body: JSON.stringify({ path }), signal: controller.signal,
             });
             // getFile errors may be HTTP 202 with a JSON envelope. Never save it as a file.
+            if (response.status === 202) {
+                const error = await response.json().catch(() => null) as SiYuanResponse<unknown> | null;
+                throw new SiYuanRequestError('api', 'File download failed: HTTP 202', {
+                    status: response.status, apiCode: error?.code,
+                });
+            }
             if (response.status !== 200) {
                 await response.body?.cancel().catch(() => {});
-                throw new Error(`File download failed: HTTP ${response.status}`);
+                throw httpStatusError(response.status, `File download failed: HTTP ${response.status}`);
             }
             if (Number(response.headers.get('content-length')) > maxBytes) {
                 await response.body?.cancel().catch(() => {});

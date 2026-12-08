@@ -94,6 +94,10 @@ siyuan-sisyphus document list-tree --notebook <id> --json
 
 删除、移动、替换、上传资源等危险动作需要明确确认。支持 MCP elicitation 的客户端会先用表单确认，确认之前不会下发；其他客户端沿用 `confirm=true` 约定。详见[严格安全写入](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/zh/reference/write-safety.html)和[权限模型](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/zh/reference/permissions.html)。
 
+## 导出文档为单文件 HTML
+
+调用 `document(action="export_single_html", id=...)` 或 `siyuan-sisyphus document export-single-html --id <文档 ID>`。返回思源工作空间 `/temp/export` 下的路径、文件字节数和资源处理结果。可通过思源的鉴权接口 `/api/file/getFile` 取回文件。本地图片、表格、公式和受支持的交互 HTML 附件可离线打开，站内和网页链接保留原目标。
+
 ## 用文档时间线检查和回退
 
 <p align="center">

@@ -404,12 +404,13 @@
       "minimumTier": "standard",
       "gate": "local_export",
       "actions": [
+        "document.export_single_html",
         "file.export_md",
         "file.export_markdown_snapshot",
         "file.export_resources",
         "file.extract_doc"
       ],
-      "oracle": "仅夹具；全新输出路径；SHA、附件清单、目录和正文可核对；本地文件能力与远程输出分开",
+      "oracle": "仅夹具；全新输出路径；SHA、附件清单、目录和正文可核对；单文件 HTML 离线打开并核对链接和交互",
       "implementation": "planned"
     },
     {

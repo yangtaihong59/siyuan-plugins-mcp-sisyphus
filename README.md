@@ -94,6 +94,10 @@ Strict safe writes are on by default (**Settings & Debug → Strict safe writes*
 
 Dangerous actions such as deletes, moves, replacements and asset uploads need explicit confirmation. Clients that support MCP elicitation confirm them in a form before anything is sent; other clients keep the `confirm=true` convention. See [Strict Safe Writes](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/reference/write-safety.html) and [Permissions](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/reference/permissions.html).
 
+## Export a document as a single HTML file
+
+Use `document(action="export_single_html", id=...)` or `siyuan-sisyphus document export-single-html --id <document-id>`. The action returns a workspace path under `/temp/export`, the byte count and a resource report. Retrieve the file through SiYuan’s authenticated `/api/file/getFile` API. Local images, tables, formulas and supported interactive HTML attachments work offline. Note and web links keep their destinations.
+
 ## Review and roll back with the document timeline
 
 <p align="center">

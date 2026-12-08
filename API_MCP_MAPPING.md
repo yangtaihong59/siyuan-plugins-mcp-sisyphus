@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- **14** 个聚合工具、**139** 个静态 action（不含隐式 `help`、MCP App 重复 action、`extension` 运行时动态 action）。
-- `src/api` wrapper 覆盖口径为 **152** 个唯一 `/api/*` 字面量：**151** 个有效，覆盖当前 **582** 个内核 API 路径的 **25.9%**；工具层直调另列，不混入该基线。
+- **14** 个聚合工具、**140** 个静态 action（不含隐式 `help`、MCP App 重复 action、`extension` 运行时动态 action）。
+- `src/api` wrapper 覆盖口径为 **153** 个唯一 `/api/*` 字面量：**152** 个有效，覆盖当前 **582** 个内核 API 路径的 **26.1%**；工具层直调另列，不混入该基线。
 - UI 设置页另有 **5** 个 UI-only 路径，不计入工具/API 覆盖率。
 - 唯一失效 wrapper：`/api/asset/setImageAlpha`（`src/api/file.ts`）；本轮仅记录，不删除。
 - 生成器直接读取当前工作区注册表，因此新增或移除 action 后会同步更新本页基线。
@@ -16,7 +16,7 @@
 |---|---:|---|---|
 | `fs` | 9 | `rm`、`mv` | `document`、`block` |
 | `notebook` | 11 | `remove`、`set_permission` | `notebook` |
-| `document` | 19 | `remove`、`move` | `document`、`outline`、`dailynote` |
+| `document` | 20 | `remove`、`move` | `document`、`outline`、`dailynote` |
 | `block` | 21 | `delete`、`move` | `block`、`attr` |
 | `av` | 20 | `set_column_options`、`duplicate_rows`、`update_view`、`set_new_item_templates`、`create_from_template`、`configure_two_way_relation`、`configure_rollup`、`set_relation` | `database` |
 | `file` | 20 | `upload_asset`、`delete_template`、`remove_unused_assets`、`delete_asset` | `file`、`asset`、`export`、`template` |
@@ -70,6 +70,7 @@
 | `document.search_docs` | `/api/filetree/searchDocs` | — | — | `read` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `document.get_doc` | `/api/filetree/getDoc` | — | — | `read` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `document.get_outline` | `/api/outline/getDocOutline` | — | — | `read` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
+| `document.export_single_html` | `/api/block/getBlockDOM`<br>`/api/attr/getBlockAttrs`<br>`/api/file/getFile`<br>`/api/system/getConf`<br>`/api/file/readDir`<br>`/api/file/putFile` | — | — | `external` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `document.create_daily_note` | `/api/filetree/createDailyNote` | — | — | `mutation(none)` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `document.duplicate` | `/api/filetree/duplicateDoc` | — | — | `mutation(state)` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `document.heading_to_doc` | `/api/filetree/heading2Doc` | — | — | `mutation(structure)` | `document`、`outline`、`dailynote` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
@@ -167,9 +168,9 @@
 | `flashcard.review_card` | `/api/riff/reviewRiffCard`<br>`/api/riff/skipReviewRiffCard` | — | — | `mutation(state)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `flashcard.create_card` | `/api/riff/addRiffCards` | — | — | `mutation(none)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `flashcard.remove_card` | `/api/riff/removeRiffCards` | — | — | `mutation(state)`；危险：协议确认 | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `extension.list` | `/mcp` | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 139 |
-| `extension.validate_package` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 139 |
-| `extension.diagnose_plugin_mcp` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 139 |
+| `extension.list` | `/mcp` | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 140 |
+| `extension.validate_package` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 140 |
+| `extension.diagnose_plugin_mcp` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 140 |
 | `mascot.get_balance` | `external:Sisyphus service` | — | — | `read` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `mascot.shop` | `external:Sisyphus service` | — | — | `read` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `mascot.buy` | `external:Sisyphus service` | — | — | `mutation(state)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
@@ -234,8 +235,9 @@
 | `/api/block/updateBlock` | api-wrapper | `src/api/block.ts` | 有效内核路由 |
 | `/api/export/exportMdContent` | api-wrapper+core | `src/api/file.ts`<br>`src/core/help.ts` | 有效内核路由 |
 | `/api/export/exportResources` | api-wrapper | `src/api/file.ts` | 有效内核路由 |
-| `/api/file/getFile` | api-wrapper+core+tool-direct | `src/api/client.ts`<br>`src/kernel/client.ts`<br>`src/tools/file/handlers.ts` | 有效内核路由 |
+| `/api/file/getFile` | api-wrapper+core+tool-direct | `src/api/client.ts`<br>`src/core/help.ts`<br>`src/kernel/client.ts`<br>`src/tools/file/handlers.ts` | 有效内核路由 |
 | `/api/file/putFile` | api-wrapper+core | `src/api/client.ts`<br>`src/core/help.ts`<br>`src/kernel/client.ts` | 有效内核路由 |
+| `/api/file/readDir` | api-wrapper+tool-direct | `src/api/file.ts`<br>`src/tools/av/read-handlers.ts` | 有效内核路由 |
 | `/api/filetree/changeSort` | api-wrapper | `src/api/document.ts` | 有效内核路由 |
 | `/api/filetree/createDailyNote` | api-wrapper | `src/api/document.ts` | 有效内核路由 |
 | `/api/filetree/createDoc` | api-wrapper | `src/api/document.ts` | 有效内核路由 |
@@ -332,11 +334,10 @@
 | `/api/ui/reloadTag` | api-wrapper | `src/api/system.ts` | 有效内核路由 |
 | `/api/ui/reloadUI` | api-wrapper | `src/api/system.ts` | 有效内核路由 |
 
-### API wrapper 层外的工具直调（不计 152 wrapper 覆盖口径）
+### API wrapper 层外的工具直调（不计 153 wrapper 覆盖口径）
 
 | API 路径 | 位置 | 状态 |
 |---|---|---|
-| `/api/file/readDir` | `src/tools/av/read-handlers.ts` | 有效 |
 
 ### UI-only（不计覆盖率）
 
@@ -350,8 +351,8 @@
 
 ## 覆盖层级解释
 
-- **插件直接覆盖**：后端 API wrapper 或工具层直调，列于上表 152 项。
-- **由 extension 暴露原生工具**：运行时通过思源 `/mcp` 发现；动态 action 不纳入静态 139。
+- **插件直接覆盖**：后端 API wrapper 或工具层直调，列于上表 153 项。
+- **由 extension 暴露原生工具**：运行时通过思源 `/mcp` 发现；动态 action 不纳入静态 140。
 - **仅内核内部使用**：当前内核路由存在，但没有插件后端字面量；不等同于适合暴露给 AI。
 - **不建议引入**：宿主管理、认证回调、任意文件/网络代理等能力，见人工候选区。
 

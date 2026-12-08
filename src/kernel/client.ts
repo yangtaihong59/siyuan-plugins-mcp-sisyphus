@@ -114,7 +114,7 @@ export class KernelSiYuanClient implements SiYuanClient {
     private async doFetch(
         path: string,
         init: { method?: string; headers?: Record<string, string>; body?: string | ArrayBuffer },
-    ): Promise<{ ok: boolean; status: number; text: () => Promise<string>; json: () => Promise<unknown>; arrayBuffer: () => Promise<unknown> }> {
+    ): Promise<{ ok: boolean; status: number; text: () => Promise<string>; json: () => Promise<unknown>; arrayBuffer: () => Promise<ArrayBuffer> }> {
         const resp = await siyuan.client.fetch(path, {
             method: init.method ?? 'GET',
             headers: init.headers ?? {},
@@ -233,6 +233,10 @@ export class KernelSiYuanClient implements SiYuanClient {
             body: JSON.stringify({ path }),
         });
         if (!resp.ok) throw new KernelResponseError('http', `HTTP error: ${resp.status} reading ${path}`, resp.status, resp.status === 429 || resp.status >= 500);
+        if (resp.status === 202) {
+            const error = await resp.json() as { code: number; msg: string };
+            throw apiCodeError(error.code, error.msg, resp.status);
+        }
         const ab = await resp.arrayBuffer();
         return new Uint8Array(ab as ArrayBuffer);
     }

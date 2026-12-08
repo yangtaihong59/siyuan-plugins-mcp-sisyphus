@@ -2,7 +2,7 @@ import type { SiYuanClient } from '../../api/client';
 import type { DocumentAction, CategoryToolConfig } from '../../core/config';
 import { DOCUMENT_ACTION_HINTS, DOCUMENT_GUIDANCE } from '../../core/help';
 import type { PermissionManager } from '../../core/permissions';
-import { DocumentActionSchema, DocumentCreateDailyNoteSchema, DocumentCreateSchema, DocumentEnsureLinkTargetsSchema, DocumentDocToHeadingSchema, DocumentDuplicateSchema, DocumentGetChildBlocksSchema, DocumentGetChildDocsSchema, DocumentGetDocSchema, DocumentGetOutlineSchema, DocumentHeadingToDocSchema, DocumentListTreeSchema, DocumentLookupSchema, DocumentQuerySchema, DocumentMoveSchema, DocumentReorderSchema, DocumentRemoveSchema, DocumentRenameSchema, DocumentSearchDocsSchema, DocumentSetAttrSchema } from './schemas';
+import { DocumentActionSchema, DocumentCreateDailyNoteSchema, DocumentCreateSchema, DocumentEnsureLinkTargetsSchema, DocumentDocToHeadingSchema, DocumentDuplicateSchema, DocumentExportSingleHtmlSchema, DocumentGetChildBlocksSchema, DocumentGetChildDocsSchema, DocumentGetDocSchema, DocumentGetOutlineSchema, DocumentHeadingToDocSchema, DocumentListTreeSchema, DocumentLookupSchema, DocumentQuerySchema, DocumentMoveSchema, DocumentReorderSchema, DocumentRemoveSchema, DocumentRenameSchema, DocumentSearchDocsSchema, DocumentSetAttrSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant, type ToolResult } from '../internal/shared';
 import { DOCUMENT_ACTION_HANDLERS } from './handlers';
@@ -25,6 +25,7 @@ export const DOCUMENT_VARIANTS: ActionVariant<DocumentAction>[] = [
     createZodActionVariant('search_docs', DocumentSearchDocsSchema, 'Search documents by title'),
     createZodActionVariant('get_doc', DocumentGetDocSchema, 'Read document Markdown in complete block windows, or return the current HTML view.'),
     createZodActionVariant('get_outline', DocumentGetOutlineSchema, 'Get the native SiYuan heading tree for a document without reading its body.'),
+    createZodActionVariant('export_single_html', DocumentExportSingleHtmlSchema, 'Export an offline HTML file with local images, math and interactive attachments under workspace /temp/export.'),
     createZodActionVariant('create_daily_note', DocumentCreateDailyNoteSchema, 'Create or open today\'s daily note'),
     createZodActionVariant('duplicate', DocumentDuplicateSchema, 'Duplicate a document'),
     createZodActionVariant('heading_to_doc', DocumentHeadingToDocSchema, 'Convert a heading to a separate document'),

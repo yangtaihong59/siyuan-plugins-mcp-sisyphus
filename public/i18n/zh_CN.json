@@ -430,6 +430,8 @@
     "desc_document_action_search_docs": "按标题关键词搜索文档。",
     "document_action_get_doc": "获取文档内容",
     "desc_document_action_get_doc": "根据文档 ID 获取文档内容和元数据。",
+    "document_action_export_single_html": "导出单文件 HTML",
+    "desc_document_action_export_single_html": "将文档和可内联的本地资源保存为离线 HTML 文件。",
     "document_action_get_outline": "获取文档大纲",
     "desc_document_action_get_outline": "不读取正文，获取文档的原生标题树。",
     "document_action_create_daily_note": "创建日记",

@@ -263,7 +263,7 @@
     },
     {
       "name": "document",
-      "description": "📝 Documents, metadata, outline, daily notes, and heading↔doc conversion; prefer fs for Markdown. query lists readable documents with statistics and same-title candidates. create uses notebook + notebook-local path (/Folder/Doc). lookup accepts id, notebook+hpath, or notebook+path (.sy); reuse storage paths for rename/move/remove. Read create help for parentPath + title.\nActions (required fields): create(notebook, path | notebook, parentPath, title | notebook, docs) · lookup() · query() · ensure_link_targets(notebook, parentId, mode, targets) · rename(id, title | notebook, path, title | items) · remove*() · move*() · reorder(parentID, orderedIDs) · get_child_blocks(id) · get_child_docs(id) · set_attr(id, attrs) · list_tree(notebook, path) · search_docs(notebook, query) · get_doc(id) · get_outline(id) · create_daily_note(notebook) · duplicate(id) · heading_to_doc(headingID, targetNotebook) · doc_to_heading(srcID, targetID)\n* = ask the user to confirm first. action=\"help\" (topic=<action>) returns optional fields, nested shapes, and examples.",
+      "description": "📝 Documents, metadata, outline, daily notes, and heading↔doc conversion; prefer fs for Markdown. query lists readable documents with statistics and same-title candidates. create uses notebook + notebook-local path (/Folder/Doc). lookup accepts id, notebook+hpath, or notebook+path (.sy); reuse storage paths for rename/move/remove. Read create help for parentPath + title.\nActions (required fields): create(notebook, path | notebook, parentPath, title | notebook, docs) · lookup() · query() · ensure_link_targets(notebook, parentId, mode, targets) · rename(id, title | notebook, path, title | items) · remove*() · move*() · reorder(parentID, orderedIDs) · get_child_blocks(id) · get_child_docs(id) · set_attr(id, attrs) · list_tree(notebook, path) · search_docs(notebook, query) · get_doc(id) · get_outline(id) · export_single_html(id) · create_daily_note(notebook) · duplicate(id) · heading_to_doc(headingID, targetNotebook) · doc_to_heading(srcID, targetID)\n* = ask the user to confirm first. action=\"help\" (topic=<action>) returns optional fields, nested shapes, and examples.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -285,6 +285,7 @@
               "search_docs",
               "get_doc",
               "get_outline",
+              "export_single_html",
               "create_daily_note",
               "duplicate",
               "heading_to_doc",
@@ -344,7 +345,8 @@
           },
           "id": {
             "description": "Document ID to look up",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "hpath": {
             "description": "Human-readable notebook-local path to look up when notebook is provided. MUST NOT include the notebook name (e.g., /Folder/Doc, not /Notebook/Folder/Doc)",
@@ -625,6 +627,13 @@
           "preview": {
             "description": "Use SiYuan preview-mode outline semantics (default false)",
             "type": "boolean"
+          },
+          "filename": {
+            "description": "Optional filename under workspace /temp/export, with or without .html. Defaults to the document title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\\\/:*?\"<>|\\x00-\\x1f\\x7f]+$"
           },
           "app": {
             "description": "Optional app identifier passed through to SiYuan",
@@ -7121,6 +7130,33 @@
         ],
         "additionalProperties": false,
         "description": "Get the native SiYuan heading tree for a document without reading its body."
+      },
+      "export_single_html": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "export_single_html"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Document ID"
+          },
+          "filename": {
+            "description": "Optional filename under workspace /temp/export, with or without .html. Defaults to the document title.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\\\/:*?\"<>|\\x00-\\x1f\\x7f]+$"
+          }
+        },
+        "required": [
+          "action",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "Export an offline HTML file with local images, math and interactive attachments under workspace /temp/export."
       },
       "create_daily_note": {
         "type": "object",

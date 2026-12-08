@@ -8,7 +8,7 @@
 - 对照版本：`v3.7.3`，commit `eef10568384e2e7cf547adb029ae46a72e43c287`。
 - `kernel/api/router.go`：**593** 条有效注册声明、**589** 个唯一路径、其中 **582** 个 `/api/*`。
 - 官方 `docs/API.md` 可静态识别 **70** 个公开路径；其余路由标为内部 API。
-- 插件 API wrapper 覆盖口径：**152** 个 API 字面量，**151** 个匹配当前内核，覆盖 `25.9%`；工具层直调另列。
+- 插件 API wrapper 覆盖口径：**153** 个 API 字面量，**152** 个匹配当前内核，覆盖 `26.1%`；工具层直调另列。
 - 同路径不同方法造成 4 条声明差；重复路径为 `/api/system/bootProgress`、`/api/system/version`、`/api/plugin/rpc`、`/api/plugin/rpc/:name`。
 - 扫描排除注释、测试文件和文件名含 ` 2.` 的重复文件；动态参数保留 Gin 模板。任何未知 `ginServer.<注册方法>` 会使审计失败。
 
@@ -31,7 +31,7 @@
 | convert | 1 | 1 | 1 | 0 |
 | export | 32 | 32 | 2 | 2 |
 | extension | 1 | 1 | 0 | 0 |
-| file | 9 | 9 | 5 | 2 |
+| file | 9 | 9 | 5 | 3 |
 | filetree | 35 | 35 | 12 | 22 |
 | format | 3 | 3 | 0 | 0 |
 | graph | 5 | 5 | 0 | 0 |
@@ -477,14 +477,14 @@
 | 251 | POST | `/api/block/appendHeadingChildren` | block | `appendHeadingChildren` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:300` |
 | 252 | POST | `/api/block/updateTaskListItemMarker` | block | `updateTaskListItemMarker` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:301` |
 | 253 | POST | `/api/block/batchUpdateTaskListItemMarker` | block | `batchUpdateTaskListItemMarker` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:302` |
-| 254 | POST | `/api/file/getFile` | file | `getFile` | ✓ |  |  | 条件可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/kernel/client.ts`<br>`tool-direct:src/tools/file/handlers.ts`<br>`ui:src/ui/components/ToolPuppy.svelte`<br>`ui:src/ui/setting/mcp-config/telemetry-panel-logic.ts` | 见官方 API 文档 | `kernel/api/router.go:304` |
+| 254 | POST | `/api/file/getFile` | file | `getFile` | ✓ |  |  | 条件可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/core/help.ts`<br>`core:src/kernel/client.ts`<br>`tool-direct:src/tools/file/handlers.ts`<br>`ui:src/ui/components/ToolPuppy.svelte`<br>`ui:src/ui/setting/mcp-config/telemetry-panel-logic.ts` | 见官方 API 文档 | `kernel/api/router.go:304` |
 | 255 | POST | `/api/file/putFile` | file | `putFile` | ✓ | ✓ | ✓ | 不可用 | 官方公开 | ✓ | `api-wrapper:src/api/client.ts`<br>`core:src/core/help.ts`<br>`core:src/kernel/client.ts`<br>`ui:src/ui/setting/mcp-config/TelemetryPanel.svelte` | 见官方 API 文档 | `kernel/api/router.go:305` |
 | 256 | POST | `/api/file/copyFile` | file | `copyFile` | ✓ | ✓ | ✓ | 不可用 | 内部 | ✓ | — | 未知（内部） | `kernel/api/router.go:306` |
 | 257 | POST | `/api/file/globalCopyFiles` | file | `globalCopyFiles` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:307` |
 | 258 | POST | `/api/file/workspaceCopyFiles` | file | `workspaceCopyFiles` | ✓ | ✓ | ✓ | 不可用 | 内部 |  | — | 未知（内部） | `kernel/api/router.go:308` |
 | 259 | POST | `/api/file/removeFile` | file | `removeFile` | ✓ | ✓ | ✓ | 不可用 | 官方公开 | ✓ | — | 见官方 API 文档 | `kernel/api/router.go:309` |
 | 260 | POST | `/api/file/renameFile` | file | `renameFile` | ✓ | ✓ | ✓ | 不可用 | 官方公开 |  | — | 见官方 API 文档 | `kernel/api/router.go:310` |
-| 261 | POST | `/api/file/readDir` | file | `readDir` | ✓ | ✓ |  | 不可用 | 官方公开 |  | — | 见官方 API 文档 | `kernel/api/router.go:311` |
+| 261 | POST | `/api/file/readDir` | file | `readDir` | ✓ | ✓ |  | 不可用 | 官方公开 |  | `api-wrapper:src/api/file.ts`<br>`tool-direct:src/tools/av/read-handlers.ts` | 见官方 API 文档 | `kernel/api/router.go:311` |
 | 262 | POST | `/api/file/getUniqueFilename` | file | `getUniqueFilename` | ✓ | ✓ |  | 不可用 | 内部 | ✓ | — | 未知（内部） | `kernel/api/router.go:312` |
 | 263 | POST | `/api/ref/refreshBacklink` | ref | `refreshBacklink` | ✓ | ✓ | ✓ | 不可用 | 内部 | ✓ | — | 未知（内部） | `kernel/api/router.go:314` |
 | 264 | POST | `/api/ref/getBacklink` | ref | `getBacklink` | ✓ |  |  | 条件可用 | 内部 | ✓ | — | 未知（内部） | `kernel/api/router.go:315` |

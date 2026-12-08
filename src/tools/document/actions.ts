@@ -1,4 +1,4 @@
-import { defineActionSpecs, mutation, read } from '../../core/action-spec';
+import { defineActionSpecs, external, mutation, read } from '../../core/action-spec';
 
 /** Every document action, declared once; core config, defaults and write-safety policy derive from it. */
 export const DOCUMENT_ACTION_SPECS = defineActionSpecs({
@@ -17,6 +17,7 @@ export const DOCUMENT_ACTION_SPECS = defineActionSpecs({
     search_docs: { tier: 'basic', policy: read(), defaultEnabled: true },
     get_doc: { tier: 'basic', policy: read(), defaultEnabled: true },
     get_outline: { tier: 'basic', policy: read(), defaultEnabled: true },
+    export_single_html: { tier: 'advanced', policy: external(), defaultEnabled: true },
     create_daily_note: { tier: 'advanced', policy: mutation(), defaultEnabled: true },
     duplicate: { tier: 'advanced', policy: mutation('state'), defaultEnabled: true },
     heading_to_doc: { tier: 'advanced', policy: mutation('structure'), defaultEnabled: true },

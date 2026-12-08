@@ -21,6 +21,7 @@ Related pages:
 | Tree navigation | `get_child_blocks`, `get_child_docs`, `list_tree`, `search_docs` |
 | Metadata and mutations | `rename`, `move`, `reorder`, `remove`, `set_attr`, `duplicate` |
 | Daily note / conversion | `create_daily_note`, `heading_to_doc`, `doc_to_heading` |
+| Export | `export_single_html` |
 
 ## Parameters and Semantics
 
@@ -40,6 +41,7 @@ Related pages:
 - If bulk `remove` hits SiYuan's short `indexing` window, retry by deleting one document at a time with `notebook + storage path`.
 - `set_attr` writes document metadata attributes by document ID.
 - `get_outline` calls SiYuan's native outline endpoint and returns the heading tree, block IDs, nesting, and `headingCount` without reading the document body. Use `get_doc` instead when you also need editable Markdown.
+- `export_single_html` saves offline HTML under workspace `/temp/export`. Pass a readable document `id` and optionally `filename`. Duplicate names get a numeric suffix. The response includes the path, byte count and resource results. Use the authenticated `/api/file/getFile` endpoint to retrieve it.
 
 ## Permission-scoped document queries
 

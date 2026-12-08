@@ -73,6 +73,7 @@
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
     "hono": "^4.11.4",
+    "parse5": "^7.3.0",
     "zod": "^4.3.6"
   }
 }

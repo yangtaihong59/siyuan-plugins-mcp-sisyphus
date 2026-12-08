@@ -137,6 +137,7 @@ function createContractClient() {
             if (endpoint === '/api/search/searchTemplate') return { k: body?.k ?? '', templates: [{ path: '/workspace/data/templates/demo.md', content: 'demo' }] };
             if (endpoint === '/api/search/removeTemplate') return null;
 
+            if (endpoint === '/api/file/readDir') return [];
             if (endpoint === '/api/export/exportMdContent') return { hPath: '/Doc 1', content: 'markdown' };
             if (endpoint === '/api/export/exportMd') return { name: 'Doc 1', zip: '/export/doc-1.zip' };
             if (endpoint === '/api/export/exportResources') return { path: '/temp/export.zip' };
@@ -251,6 +252,7 @@ describe('tool action contract coverage', () => {
             { action: 'search_docs', args: { action: 'search_docs', notebook: 'nb-1', query: 'Doc' }, expectedEndpoint: '/api/filetree/searchDocs' },
             { action: 'get_doc', args: { action: 'get_doc', id: 'doc-1', mode: 'html' }, expectedEndpoint: '/api/filetree/getDoc' },
             { action: 'get_outline', args: { action: 'get_outline', id: 'doc-1' }, expectedEndpoint: '/api/outline/getDocOutline' },
+            { action: 'export_single_html', args: { action: 'export_single_html', id: 'doc-1' }, expectedEndpoint: '/api/file/putFile' },
             { action: 'create_daily_note', args: { action: 'create_daily_note', notebook: 'nb-1' }, expectedEndpoint: '/api/filetree/createDailyNote' },
             { action: 'duplicate', args: { action: 'duplicate', id: 'doc-1' }, expectedEndpoint: '/api/filetree/duplicateDoc' },
             { action: 'heading_to_doc', args: { action: 'heading_to_doc', headingID: '20261020000002-heading', targetNotebook: 'nb-1' }, expectedEndpoint: '/api/filetree/heading2Doc' },

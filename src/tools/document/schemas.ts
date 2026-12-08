@@ -383,6 +383,13 @@ export const DocumentSearchDocsSchema = z.object({
     path: z.string().optional().describe("Optional storage path to narrow the search scope after permission filtering"),
 });
 
+export const DocumentExportSingleHtmlSchema = z.object({
+    action: z.literal("export_single_html"),
+    id: z.string().min(1).describe("Document ID"),
+    filename: z.string().trim().min(1).max(120).regex(/^[^\\/:*?"<>|\x00-\x1f\x7f]+$/)
+        .optional().describe("Optional filename under workspace /temp/export, with or without .html. Defaults to the document title."),
+});
+
 export const DocumentGetDocSchema = z.object({
     action: z.literal("get_doc"),
     id: z.string().describe("Document ID"),

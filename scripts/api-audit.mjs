@@ -21,9 +21,9 @@ const EXPECTED = Object.freeze({
     deprecated: 4,
     permissionChanges: 11,
     tools: 14,
-    actions: 139,
-    backendApiLiterals: 152,
-    validBackendApiLiterals: 151,
+    actions: 140,
+    backendApiLiterals: 153,
+    validBackendApiLiterals: 152,
     uiApiLiterals: 5,
 });
 
@@ -455,6 +455,7 @@ function actionEndpointMap(plugin) {
         'document.create': ['/api/filetree/createDocWithMd', '/api/filetree/createDoc'],
         'document.rename': ['/api/filetree/renameDocByID', '/api/filetree/renameDoc'],
         'document.remove': ['/api/filetree/removeDocByID', '/api/filetree/removeDoc'],
+        'document.export_single_html': ['/api/block/getBlockDOM', '/api/attr/getBlockAttrs', '/api/file/getFile', '/api/system/getConf', '/api/file/readDir', '/api/file/putFile'],
         'document.move': ['/api/filetree/moveDocsByID', '/api/filetree/moveDocs'],
         'block.set_fold_state': ['/api/block/foldBlock', '/api/block/unfoldBlock'],
         'block.add_to_daily_note': ['/api/block/appendDailyNoteBlock', '/api/block/prependDailyNoteBlock'],

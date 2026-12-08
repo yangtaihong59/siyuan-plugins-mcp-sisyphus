@@ -21,6 +21,7 @@
 | 树结构查询 | `get_child_blocks`, `get_child_docs`, `list_tree`, `search_docs` |
 | 元数据与修改 | `rename`, `move`, `reorder`, `remove`, `set_attr`, `duplicate` |
 | 日记 / 转换 | `create_daily_note`, `heading_to_doc`, `doc_to_heading` |
+| 导出 | `export_single_html` |
 
 ## 参数与语义
 
@@ -40,6 +41,7 @@
 - 如果批量 `remove` 遇到思源短暂的 `indexing` 窗口，请改用 `notebook + storage path` 逐个删除并重试。
 - `set_attr` 按文档 ID 写入文档元数据属性。
 - `get_outline` 调用思源原生大纲接口，不读取正文即可返回标题树、标题块 ID、嵌套关系和 `headingCount`。如果还需要可编辑 Markdown，请使用 `get_doc`。
+- `export_single_html` 将离线 HTML 保存到工作空间 `/temp/export`。传入可读文档的 `id`，可选 `filename`，重名时自动编号。回包包含路径、字节数和资源处理结果，可经鉴权后的 `/api/file/getFile` 取回文件。
 
 ## 权限范围内的文档查询
 

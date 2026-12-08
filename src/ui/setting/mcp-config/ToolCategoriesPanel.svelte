@@ -108,6 +108,7 @@
                 { key: "list_tree", title: "List Document Tree", description: "List the nested document tree under a notebook path." },
                 { key: "search_docs", title: "Search Documents", description: "Search documents by title keyword." },
                 { key: "get_doc", title: "Get Document Content", description: "Get document content and metadata by document ID." },
+                { key: "export_single_html", title: "Export Single HTML", description: "Save an offline HTML document with embedded local resources." },
                 { key: "get_outline", title: "Get Document Outline", description: "Get the native heading tree without reading the document body." },
                 { key: "create_daily_note", title: "Create Daily Note", description: "Create or return today's daily note for a notebook." },
                 { key: "duplicate", title: "Duplicate Document", description: "Duplicate a document by ID." },

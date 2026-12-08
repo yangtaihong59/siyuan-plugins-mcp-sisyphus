@@ -206,8 +206,12 @@ export async function getBlockBreadcrumb(
     return client.requestRead('/api/block/getBlockBreadcrumb', { id, excludeTypes });
 }
 
-export async function getBlockDOM(client: SiYuanClient, id: string): Promise<{ id: string; dom: string }> {
-    return client.requestRead<{ id: string; dom: string }>('/api/block/getBlockDOM', { id });
+export async function getBlockDOM(
+    client: SiYuanClient, id: string, options?: { notebook: string; maxResponseBytes: number },
+): Promise<{ id: string; dom: string }> {
+    return options
+        ? client.requestRead('/api/block/getBlockDOM', { id, notebook: options.notebook }, options.maxResponseBytes)
+        : client.requestRead('/api/block/getBlockDOM', { id });
 }
 
 export async function getRecentUpdatedBlocks(client: SiYuanClient): Promise<unknown> {

@@ -430,6 +430,8 @@
     "desc_document_action_search_docs": "Search documents by title keyword.",
     "document_action_get_doc": "Get Document Content",
     "desc_document_action_get_doc": "Get document content and metadata by document ID.",
+    "document_action_export_single_html": "Export Single HTML",
+    "desc_document_action_export_single_html": "Save an offline HTML document with embedded local resources.",
     "document_action_get_outline": "Get Document Outline",
     "desc_document_action_get_outline": "Get the native heading tree without reading the document body.",
     "document_action_create_daily_note": "Create Daily Note",

@@ -173,6 +173,8 @@ function shouldBypassSlimming(ctx: SlimContext): boolean {
         // Link maps, dispositions and counts are the result, including when
         // resolve/reuse perform no write. Generic success slimming loses them.
         || (ctx.category === 'document' && ctx.action === 'ensure_link_targets')
+        // The file is delivered separately. Preserve the byte count and resource outcomes in text clients.
+        || (ctx.category === 'document' && ctx.action === 'export_single_html')
         // Per-item rename receipts and their counts are the recovery contract,
         // including partial and unknown batches. Generic success/error
         // slimming would drop items[] and make a partial batch unrecoverable.

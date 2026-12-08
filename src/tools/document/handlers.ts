@@ -1,6 +1,7 @@
 import { BATCH_HINTS } from '../internal/batch-hints';
 import { prepareDocumentConversion } from './conversion';
 import { handleDocumentQuery } from './query';
+import { handleExportSingleHtml } from './single-html';
 import { availableReadSteps, databaseNote, databaseReadSteps, documentReadInfo, kramdownDatabases, type ReadStep } from '../internal/read-guidance';
 import type { SiYuanClient } from '../../api/client';
 import * as blockApi from '../../api/block';
@@ -1424,6 +1425,7 @@ export const DOCUMENT_ACTION_HANDLERS: Record<DocumentAction, DocumentActionHand
     search_docs: handleSearchDocs,
     get_doc: handleGetDoc,
     get_outline: handleGetOutline,
+    export_single_html: handleExportSingleHtml,
     create_daily_note: handleCreateDailyNote,
     duplicate: handleDuplicate,
     heading_to_doc: handleHeadingToDoc,

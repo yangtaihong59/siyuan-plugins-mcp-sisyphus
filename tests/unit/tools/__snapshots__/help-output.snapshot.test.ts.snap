@@ -6599,6 +6599,64 @@ Actions (required fields): insert() · prepend(dataType, data, parentID) · appe
           "Read the target back or inspect the returned receipt before reporting success.",
         ],
       },
+      "export_single_html": {
+        "action": "export_single_html",
+        "example": {
+          "action": "export_single_html",
+          "filename": "report.html",
+          "id": "20240318112233-abc123",
+        },
+        "examples": [
+          {
+            "mcp": {
+              "action": "export_single_html",
+              "filename": "report.html",
+              "id": "20240318112233-abc123",
+            },
+            "title": "Export a readable document as offline HTML",
+          },
+        ],
+        "fullDocResource": "siyuan://help/action/document/export_single_html",
+        "guidance": [
+          "For ordinary document file operations, prefer fs(action="ls"|"tree"|"read"|"write"|"search") because it accepts human-readable paths and hides storage paths and IDs.",
+        ],
+        "hint": "Use a readable document ID and optionally a filename. Saves a numbered HTML file under workspace /temp/export (7 MiB maximum) and returns its path, byte count and resource report. Retrieve it through authenticated /api/file/getFile. Local images, KaTeX and self-contained HTML frames are embedded. Note and web links remain links. Remote images and dynamic document blocks are skipped.",
+        "parameters": {
+          "additionalProperties": false,
+          "description": "Export an offline HTML file with local images, math and interactive attachments under workspace /temp/export.",
+          "properties": {
+            "action": {
+              "const": "export_single_html",
+              "type": "string",
+            },
+            "filename": {
+              "description": "Optional filename under workspace /temp/export, with or without .html. Defaults to the document title.",
+              "maxLength": 120,
+              "minLength": 1,
+              "pattern": "^[^\\\\/:*?"<>|\\x00-\\x1f\\x7f]+$",
+              "type": "string",
+            },
+            "id": {
+              "description": "Document ID",
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          "required": [
+            "action",
+            "id",
+          ],
+          "type": "object",
+        },
+        "requiredFields": [
+          "id",
+        ],
+        "requiresConfirmation": false,
+        "shapes": [
+          "id",
+        ],
+        "tool": "document",
+      },
       "get_child_blocks": {
         "action": "get_child_blocks",
         "example": {
@@ -7744,7 +7802,7 @@ Actions (required fields): insert() · prepend(dataType, data, parentID) · appe
       },
     },
     "description": "📝 Documents, metadata, outline, daily notes, and heading↔doc conversion; prefer fs for Markdown. query lists readable documents with statistics and same-title candidates. create uses notebook + notebook-local path (/Folder/Doc). lookup accepts id, notebook+hpath, or notebook+path (.sy); reuse storage paths for rename/move/remove. Read create help for parentPath + title.
-Actions (required fields): create(notebook, path | notebook, parentPath, title | notebook, docs) · lookup() · query() · ensure_link_targets(notebook, parentId, mode, targets) · rename(id, title | notebook, path, title | items) · remove*() · move*() · reorder(parentID, orderedIDs) · get_child_blocks(id) · get_child_docs(id) · set_attr(id, attrs) · list_tree(notebook, path) · search_docs(notebook, query) · get_doc(id) · get_outline(id) · create_daily_note(notebook) · duplicate(id) · heading_to_doc(headingID, targetNotebook) · doc_to_heading(srcID, targetID)
+Actions (required fields): create(notebook, path | notebook, parentPath, title | notebook, docs) · lookup() · query() · ensure_link_targets(notebook, parentId, mode, targets) · rename(id, title | notebook, path, title | items) · remove*() · move*() · reorder(parentID, orderedIDs) · get_child_blocks(id) · get_child_docs(id) · set_attr(id, attrs) · list_tree(notebook, path) · search_docs(notebook, query) · get_doc(id) · get_outline(id) · export_single_html(id) · create_daily_note(notebook) · duplicate(id) · heading_to_doc(headingID, targetNotebook) · doc_to_heading(srcID, targetID)
 * = ask the user to confirm first. action="help" (topic=<action>) returns optional fields, nested shapes, and examples.",
     "overview": {
       "actionSummaries": {
@@ -7753,6 +7811,7 @@ Actions (required fields): create(notebook, path | notebook, parentPath, title |
         "doc_to_heading": "requires: srcID, targetID",
         "duplicate": "requires: id",
         "ensure_link_targets": "Scope every request with an explicit notebook ID and parent document ID. resolve/reuse require existing child document IDs and never fall back to titles. create accepts explicit new titles only; if a same-title child already exists, it is returned as unresolved rather than guessed or reused. dryRun performs zero writes only for create. resolve/reuse are read-only; create uses strict validateOnly preflight, then one commit with the server-issued requestId plus expectedStructureHash. Responses contain exact ID/path/HPath readback and resolved/created/reused/unresolved accounting.",
+        "export_single_html": "Use a readable document ID and optionally a filename. Saves a numbered HTML file under workspace /temp/export (7 MiB maximum) and returns its path, byte count and resource report. Retrieve it through authenticated /api/file/getFile. Local images, KaTeX and self-contained HTML frames are embedded. Note and web links remain links. Remote images and dynamic document blocks are skipped.",
         "get_child_blocks": "Use a document ID. Returns direct child blocks only.",
         "get_child_docs": "Use a document ID. Returns direct child documents only.",
         "get_doc": "Use a document ID. mode="markdown" tries full clean Markdown by default, bounded to 256 KiB UTF-8 and 2000 complete blocks, with a window-scoped outline and nextWindow; totalBlocks is null until EOF; use blockStart/blockLimit/tokenBudget and optionally includeBlockIds. page/pageSize character pagination was removed. mode="html" uses the current focus view.",
@@ -7785,6 +7844,10 @@ Actions (required fields): create(notebook, path | notebook, parentPath, title |
         },
         "ensure_link_targets": {
           "hint": "Scope every request with an explicit notebook ID and parent document ID. resolve/reuse require existing child document IDs and never fall back to titles. create accepts explicit new titles only; if a same-title child already exists, it is returned as unresolved rather than guessed or reused. dryRun performs zero writes only for create. resolve/reuse are read-only; create uses strict validateOnly preflight, then one commit with the server-issued requestId plus expectedStructureHash. Responses contain exact ID/path/HPath readback and resolved/created/reused/unresolved accounting.",
+          "requiresConfirmation": false,
+        },
+        "export_single_html": {
+          "hint": "Use a readable document ID and optionally a filename. Saves a numbered HTML file under workspace /temp/export (7 MiB maximum) and returns its path, byte count and resource report. Retrieve it through authenticated /api/file/getFile. Local images, KaTeX and self-contained HTML frames are embedded. Note and web links remain links. Remote images and dynamic document blocks are skipped.",
           "requiresConfirmation": false,
         },
         "get_child_blocks": {
@@ -7851,6 +7914,7 @@ Actions (required fields): create(notebook, path | notebook, parentPath, title |
         "reorder",
         "set_attr",
         "list_tree",
+        "export_single_html",
         "create_daily_note",
         "duplicate",
         "heading_to_doc",
