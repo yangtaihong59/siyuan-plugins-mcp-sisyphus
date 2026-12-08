@@ -48,7 +48,7 @@
 ## 快速开始
 
 1. 从思源集市安装 **SiYuan Sisyphus**。插件支持思源 2.9.0+；官方 MCP 桥接和内核端点需要思源 3.7.0+。
-2. 打开插件设置，进入 **连接配置 → MCP 连接**，选择客户端和连接方式，复制生成的配置。内置 Claude Code、Codex CLI、Cursor、Cherry Studio、Kimi Code、OpenCode、CC Switch 和 DSH 等预设。
+2. 打开插件设置，进入 **连接配置 → MCP 连接**，选择客户端和连接方式，复制生成的配置。内置 Claude Code、Claude Desktop、Codex CLI、Antigravity、Gemini CLI、Qwen Code、Kimi Code、OpenCode、VS Code、Windsurf、Trae、Cline、Roo Code、Zed、Cursor、Cherry Studio、CC Switch 和 DSH 等预设。
 3. 先让 AI 执行一个只读请求，例如“列出我的思源笔记本”。
 
 <p align="center">

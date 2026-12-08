@@ -48,7 +48,7 @@
 ## Quick start
 
 1. Install **SiYuan Sisyphus** from the SiYuan marketplace. The plugin runs on SiYuan 2.9.0+; the official MCP bridge and the kernel endpoint need SiYuan 3.7.0+.
-2. Open the plugin settings, go to **Connection Config → MCP Connection**, pick your client and transport, then copy the generated config. Presets cover Claude Code, Codex CLI, Cursor, Cherry Studio, Kimi Code, OpenCode, CC Switch and DSH.
+2. Open the plugin settings, go to **Connection Config → MCP Connection**, pick your client and transport, then copy the generated config. Presets cover Claude Code, Claude Desktop, Codex CLI, Antigravity, Gemini CLI, Qwen Code, Kimi Code, OpenCode, VS Code, Windsurf, Trae, Cline, Roo Code, Zed, Cursor, Cherry Studio, CC Switch and DSH.
 3. Start with a read-only request such as *"List my SiYuan notebooks"*.
 
 <p align="center">

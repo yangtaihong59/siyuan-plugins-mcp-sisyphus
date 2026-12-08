@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDefaultHttpServerSettings } from '@/ui/setting/tool-config-storage';
 import { buildDefaultTelemetryConfig } from '@/core/telemetry-config';
 import {
+    generateAntigravityConfig,
     generateCodexConfig,
+    generatePresetSnippet,
     getCurrentWorkspaceApiUrl,
     parseChangelogEntries,
     replacePromptTokens,
@@ -27,6 +29,152 @@ describe('settings panel logic', () => {
         expect(generateCodexConfig(settings, 'http')).toBe('[mcp_servers.siyuan-sisyphus]\nurl = "http://127.0.0.1:36806/mcp"\nenabled = true');
         expect(generateCodexConfig({ ...settings, authEnabled: true, token: 'a"b' }, 'http'))
             .toContain('http_headers = { "Authorization" = "Bearer a\\"b" }');
+    });
+
+    it('generates Antigravity mcp_config.json for HTTP/HTTPS and stdio', () => {
+        const settings = { ...buildDefaultHttpServerSettings(), host: '127.0.0.1' as const, port: 36806, tlsEnabled: false, authEnabled: false, token: 'secret-token' };
+        expect(JSON.parse(generatePresetSnippet(settings, 'antigravity', 'http'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    serverUrl: 'http://127.0.0.1:36806/mcp',
+                },
+            },
+        });
+        expect(JSON.parse(generateAntigravityConfig({ ...settings, tlsEnabled: true, authEnabled: true }, 'http'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    serverUrl: 'https://127.0.0.1:36806/mcp',
+                    headers: {
+                        Authorization: 'Bearer secret-token',
+                    },
+                },
+            },
+        });
+        vi.stubGlobal('window', {
+            siyuan: {
+                config: {
+                    system: { workspaceDir: '/workspaces/SiYuan' },
+                    api: { token: 'kernel-token' },
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet(settings, 'antigravity', 'stdio'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    command: 'node',
+                    args: ['/workspaces/SiYuan/data/plugins/siyuan-plugins-mcp-sisyphus/mcp-server.cjs'],
+                    env: {
+                        SIYUAN_API_URL: 'http://127.0.0.1:6806',
+                        SIYUAN_TOKEN: 'kernel-token',
+                    },
+                },
+            },
+        });
+    });
+
+    it('generates client-specific MCP configs for Claude Desktop, VS Code, Gemini/Qwen, Windsurf, Trae, Cline, Roo Code, and Zed', () => {
+        vi.stubGlobal('window', {
+            siyuan: {
+                config: {
+                    system: { workspaceDir: '/workspaces/SiYuan' },
+                    api: { token: 'kernel-token' },
+                },
+            },
+        });
+        const base = { ...buildDefaultHttpServerSettings(), host: '127.0.0.1' as const, port: 36806, tlsEnabled: false, authEnabled: false, token: 'secret-token' };
+        const authedHttps = { ...base, tlsEnabled: true, authEnabled: true };
+        const expectedStdio = {
+            command: 'node',
+            args: ['/workspaces/SiYuan/data/plugins/siyuan-plugins-mcp-sisyphus/mcp-server.cjs'],
+            env: { SIYUAN_API_URL: 'http://127.0.0.1:6806', SIYUAN_TOKEN: 'kernel-token' },
+        };
+
+        // Claude Desktop: mcp-remote bridge for HTTP/HTTPS, standard stdio otherwise
+        expect(JSON.parse(generatePresetSnippet(base, 'claude-desktop', 'http'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    command: 'npx',
+                    args: ['-y', 'mcp-remote@latest', 'http://127.0.0.1:36806/mcp'],
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet({ ...base, host: '0.0.0.0' as const, authEnabled: true }, 'claude-desktop', 'http'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    command: 'npx',
+                    args: ['-y', 'mcp-remote@latest', 'http://0.0.0.0:36806/mcp', '--allow-http', '--header', 'Authorization: Bearer secret-token'],
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet(authedHttps, 'claude-desktop', 'http'))).toEqual({
+            mcpServers: {
+                'siyuan-sisyphus': {
+                    command: 'npx',
+                    args: ['-y', 'mcp-remote@latest', 'https://127.0.0.1:36806/mcp', '--header', 'Authorization: Bearer secret-token'],
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet(base, 'claude-desktop', 'stdio'))).toEqual({
+            mcpServers: { 'siyuan-sisyphus': expectedStdio },
+        });
+
+        // VS Code: top-level `servers` with explicit `type`
+        expect(JSON.parse(generatePresetSnippet(authedHttps, 'vscode', 'http'))).toEqual({
+            servers: {
+                'siyuan-sisyphus': {
+                    type: 'http',
+                    url: 'https://127.0.0.1:36806/mcp',
+                    headers: { Authorization: 'Bearer secret-token' },
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet(base, 'vscode', 'stdio'))).toEqual({
+            servers: { 'siyuan-sisyphus': { ...expectedStdio, type: 'stdio' } },
+        });
+
+        // Gemini CLI & Qwen Code: `httpUrl` for Streamable HTTP
+        for (const preset of ['gemini-cli', 'qwen-code'] as const) {
+            expect(JSON.parse(generatePresetSnippet(authedHttps, preset, 'http'))).toEqual({
+                mcpServers: {
+                    'siyuan-sisyphus': {
+                        httpUrl: 'https://127.0.0.1:36806/mcp',
+                        headers: { Authorization: 'Bearer secret-token' },
+                    },
+                },
+            });
+            expect(JSON.parse(generatePresetSnippet(base, preset, 'stdio'))).toEqual({
+                mcpServers: { 'siyuan-sisyphus': expectedStdio },
+            });
+        }
+
+        // Windsurf: `serverUrl`
+        expect(JSON.parse(generatePresetSnippet(base, 'windsurf', 'http'))).toEqual({
+            mcpServers: { 'siyuan-sisyphus': { serverUrl: 'http://127.0.0.1:36806/mcp' } },
+        });
+
+        // Trae (`http`), Cline (`streamableHttp`), Roo Code (`streamable-http`)
+        expect(JSON.parse(generatePresetSnippet(base, 'trae', 'http'))).toEqual({
+            mcpServers: { 'siyuan-sisyphus': { type: 'http', url: 'http://127.0.0.1:36806/mcp' } },
+        });
+        expect(JSON.parse(generatePresetSnippet(base, 'cline', 'http'))).toEqual({
+            mcpServers: { 'siyuan-sisyphus': { type: 'streamableHttp', url: 'http://127.0.0.1:36806/mcp' } },
+        });
+        expect(JSON.parse(generatePresetSnippet(base, 'roo-code', 'http'))).toEqual({
+            mcpServers: { 'siyuan-sisyphus': { type: 'streamable-http', url: 'http://127.0.0.1:36806/mcp' } },
+        });
+
+        // Zed: `context_servers`
+        expect(JSON.parse(generatePresetSnippet(authedHttps, 'zed', 'http'))).toEqual({
+            context_servers: {
+                'siyuan-sisyphus': {
+                    url: 'https://127.0.0.1:36806/mcp',
+                    headers: { Authorization: 'Bearer secret-token' },
+                },
+            },
+        });
+        expect(JSON.parse(generatePresetSnippet(base, 'zed', 'stdio'))).toEqual({
+            context_servers: { 'siyuan-sisyphus': expectedStdio },
+        });
     });
 
     it('parses changelog lines with optional dates and bold segments', () => {

@@ -13,6 +13,41 @@ export const MCP_CLIENT_PRESETS = [
         descFallback: "Copy .mcp.json / mcpServers JSON for Claude Code.",
     },
     {
+        id: "claude-desktop",
+        titleKey: "mcpPresetClaudeDesktopTitle",
+        titleFallback: "Claude Desktop",
+        descKey: "mcpPresetClaudeDesktopDesc",
+        descFallback: "Copy claude_desktop_config.json (Settings -> Developer -> Edit Config). HTTP/HTTPS bridges via npx mcp-remote.",
+    },
+    {
+        id: "codex",
+        titleKey: "mcpPresetCodexTitle",
+        titleFallback: "Codex CLI",
+        descKey: "mcpPresetCodexDesc",
+        descFallback: "Copy ~/.codex/config.toml mcp_servers configuration.",
+    },
+    {
+        id: "antigravity",
+        titleKey: "mcpPresetAntigravityTitle",
+        titleFallback: "Antigravity",
+        descKey: "mcpPresetAntigravityDesc",
+        descFallback: "Copy mcp_config.json configuration for Antigravity (global ~/.gemini/config/mcp_config.json or workspace .agents/mcp_config.json).",
+    },
+    {
+        id: "gemini-cli",
+        titleKey: "mcpPresetGeminiCliTitle",
+        titleFallback: "Gemini CLI",
+        descKey: "mcpPresetGeminiCliDesc",
+        descFallback: "Copy ~/.gemini/settings.json or .gemini/settings.json mcpServers configuration (uses httpUrl for Streamable HTTP).",
+    },
+    {
+        id: "qwen-code",
+        titleKey: "mcpPresetQwenCodeTitle",
+        titleFallback: "Qwen Code",
+        descKey: "mcpPresetQwenCodeDesc",
+        descFallback: "Copy ~/.qwen/settings.json or .qwen/settings.json mcpServers configuration (uses httpUrl for Streamable HTTP).",
+    },
+    {
         id: "kimi",
         titleKey: "mcpPresetKimiTitle",
         titleFallback: "Kimi Code",
@@ -27,11 +62,46 @@ export const MCP_CLIENT_PRESETS = [
         descFallback: "Copy OpenCode opencode.jsonc mcp configuration.",
     },
     {
-        id: "codex",
-        titleKey: "mcpPresetCodexTitle",
-        titleFallback: "Codex CLI",
-        descKey: "mcpPresetCodexDesc",
-        descFallback: "Copy ~/.codex/config.toml mcp_servers configuration.",
+        id: "vscode",
+        titleKey: "mcpPresetVsCodeTitle",
+        titleFallback: "VS Code (Copilot)",
+        descKey: "mcpPresetVsCodeDesc",
+        descFallback: "Copy .vscode/mcp.json or user mcp.json servers configuration for VS Code.",
+    },
+    {
+        id: "windsurf",
+        titleKey: "mcpPresetWindsurfTitle",
+        titleFallback: "Windsurf",
+        descKey: "mcpPresetWindsurfDesc",
+        descFallback: "Copy ~/.codeium/windsurf/mcp_config.json configuration (uses serverUrl for HTTP/HTTPS).",
+    },
+    {
+        id: "trae",
+        titleKey: "mcpPresetTraeTitle",
+        titleFallback: "Trae",
+        descKey: "mcpPresetTraeDesc",
+        descFallback: "Copy .trae/mcp.json or Trae MCP raw JSON configuration.",
+    },
+    {
+        id: "cline",
+        titleKey: "mcpPresetClineTitle",
+        titleFallback: "Cline",
+        descKey: "mcpPresetClineDesc",
+        descFallback: "Copy cline_mcp_settings.json configuration (uses streamableHttp for HTTP/HTTPS).",
+    },
+    {
+        id: "roo-code",
+        titleKey: "mcpPresetRooCodeTitle",
+        titleFallback: "Roo Code",
+        descKey: "mcpPresetRooCodeDesc",
+        descFallback: "Copy mcp_settings.json or .roo/mcp.json configuration (uses streamable-http for HTTP/HTTPS).",
+    },
+    {
+        id: "zed",
+        titleKey: "mcpPresetZedTitle",
+        titleFallback: "Zed",
+        descKey: "mcpPresetZedDesc",
+        descFallback: "Copy Zed settings.json context_servers configuration.",
     },
     {
         id: "dsh",
@@ -59,7 +129,7 @@ export const MCP_CLIENT_PRESETS = [
         titleKey: "mcpPresetGenericTitle",
         titleFallback: "Cursor / Generic JSON",
         descKey: "mcpPresetGenericDesc",
-        descFallback: "Copy the common mcpServers JSON used by many MCP clients.",
+        descFallback: "Copy the common mcpServers JSON used by Cursor, Qoder, CodeBuddy, Chatbox, DeepChat, and other standard MCP clients.",
     },
 ] as const;
 
@@ -290,11 +360,93 @@ export function generateCcSwitchConfig(s: HttpServerSettings, transport: McpTran
     return JSON.stringify({ [MCP_SERVER_NAME]: server }, null, 2);
 }
 
+function generateWrappedMcpConfig(
+    s: HttpServerSettings,
+    transport: McpTransportId,
+    options: {
+        rootKey?: string;
+        httpUrlKey?: "url" | "httpUrl" | "serverUrl";
+        httpType?: string;
+        includeStdioType?: boolean;
+    } = {},
+): string {
+    const rootKey = options.rootKey ?? "mcpServers";
+    if (transport === "http") {
+        const server: Record<string, unknown> = {};
+        if (options.httpType) server.type = options.httpType;
+        server[options.httpUrlKey ?? "url"] = getHttpMcpUrl(s);
+        const headers = getHttpAuthHeaders(s);
+        if (headers) server.headers = headers;
+        return JSON.stringify({ [rootKey]: { [MCP_SERVER_NAME]: server } }, null, 2);
+    }
+    return JSON.stringify({ [rootKey]: { [MCP_SERVER_NAME]: getStdioServerConfig(options.includeStdioType ?? false) } }, null, 2);
+}
+
+export function generateClaudeDesktopConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    if (transport === "http") {
+        const args = ["-y", "mcp-remote@latest", getHttpMcpUrl(s)];
+        if (!s.tlsEnabled && s.host !== "127.0.0.1") {
+            args.push("--allow-http");
+        }
+        if (s.authEnabled) {
+            args.push("--header", `Authorization: Bearer ${s.token}`);
+        }
+        return JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { command: "npx", args } } }, null, 2);
+    }
+    return JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: getStdioServerConfig() } }, null, 2);
+}
+
+export function generateAntigravityConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpUrlKey: "serverUrl" });
+}
+
+export function generateGeminiCliConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpUrlKey: "httpUrl" });
+}
+
+export function generateQwenCodeConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpUrlKey: "httpUrl" });
+}
+
+export function generateVsCodeConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { rootKey: "servers", httpType: "http", includeStdioType: true });
+}
+
+export function generateWindsurfConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpUrlKey: "serverUrl" });
+}
+
+export function generateTraeConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpType: "http" });
+}
+
+export function generateClineConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpType: "streamableHttp" });
+}
+
+export function generateRooCodeConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { httpType: "streamable-http" });
+}
+
+export function generateZedConfig(s: HttpServerSettings, transport: McpTransportId): string {
+    return generateWrappedMcpConfig(s, transport, { rootKey: "context_servers" });
+}
+
 export function generatePresetSnippet(s: HttpServerSettings, preset: McpClientPresetId, transport: McpTransportId): string {
     if (preset === "claude-code") return generateClaudeCodeConfig(s, transport);
+    if (preset === "claude-desktop") return generateClaudeDesktopConfig(s, transport);
     if (preset === "kimi") return generateKimiConfig(s, transport);
     if (preset === "opencode") return generateOpenCodeConfig(s, transport);
     if (preset === "codex") return generateCodexConfig(s, transport);
+    if (preset === "antigravity") return generateAntigravityConfig(s, transport);
+    if (preset === "gemini-cli") return generateGeminiCliConfig(s, transport);
+    if (preset === "qwen-code") return generateQwenCodeConfig(s, transport);
+    if (preset === "vscode") return generateVsCodeConfig(s, transport);
+    if (preset === "windsurf") return generateWindsurfConfig(s, transport);
+    if (preset === "trae") return generateTraeConfig(s, transport);
+    if (preset === "cline") return generateClineConfig(s, transport);
+    if (preset === "roo-code") return generateRooCodeConfig(s, transport);
+    if (preset === "zed") return generateZedConfig(s, transport);
     if (preset === "dsh") return generateDshConfig(s, transport);
     if (preset === "cherry-studio") return generateCherryStudioConfig(s, transport);
     if (preset === "cc-switch") return generateCcSwitchConfig(s, transport);

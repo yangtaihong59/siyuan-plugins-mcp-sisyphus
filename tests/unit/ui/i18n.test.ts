@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ACTIONS_BY_CATEGORY, buildDefaultToolConfig, FEEDBACK_ACTIONS, FS_ACTIONS, TOOL_CATEGORIES } from '@/core/config';
+import { MCP_CLIENT_PRESETS } from '@/ui/setting/mcp-config/http-server-panel-logic';
 
 function readI18n(locale: string): Record<string, unknown> {
     const raw = readFileSync(join(process.cwd(), 'public', 'i18n', `${locale}.json`), 'utf8');
@@ -240,6 +241,16 @@ describe('settings i18n', () => {
             const i18n = readI18n(locale);
             for (const key of keys) {
                 expect(i18n[key], `${locale} ${key}`).toEqual(expect.any(String));
+            }
+        }
+    });
+
+    it('covers all MCP client preset titles and descriptions in bundled locales', () => {
+        for (const locale of ['en_US', 'zh_CN']) {
+            const i18n = readI18n(locale);
+            for (const preset of MCP_CLIENT_PRESETS) {
+                expect(i18n[preset.titleKey], `${locale} ${preset.titleKey}`).toEqual(expect.any(String));
+                expect(i18n[preset.descKey], `${locale} ${preset.descKey}`).toEqual(expect.any(String));
             }
         }
     });
