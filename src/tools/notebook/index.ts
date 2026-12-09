@@ -2,20 +2,7 @@ import type { SiYuanClient } from '../../api/client';
 import type { CategoryToolConfig, NotebookAction } from '../../core/config';
 import { NOTEBOOK_ACTION_HINTS, NOTEBOOK_GUIDANCE } from '../../core/help';
 import type { PermissionManager } from '../../core/permissions';
-import {
-    NotebookActionSchema,
-    NotebookCreateSchema,
-    NotebookGetChildDocsSchema,
-    NotebookGetConfSchema,
-    NotebookGetPermissionsSchema,
-    NotebookListSchema,
-    NotebookRemoveSchema,
-    NotebookRenameSchema,
-    NotebookSetConfSchema,
-    NotebookSetIconSchema,
-    NotebookSetOpenStateSchema,
-    NotebookSetPermissionSchema,
-} from '../../core/types';
+import { NotebookActionSchema, NotebookCreateSchema, NotebookGetChildDocsSchema, NotebookGetConfSchema, NotebookGetPermissionsSchema, NotebookListSchema, NotebookRemoveSchema, NotebookRenameSchema, NotebookSetConfSchema, NotebookSetIconSchema, NotebookSetOpenStateSchema, NotebookSetPermissionSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant, type ToolResult } from '../internal/shared';
 import { NOTEBOOK_ACTION_HANDLERS } from './handlers';
@@ -38,7 +25,7 @@ export const NOTEBOOK_VARIANTS: ActionVariant<NotebookAction>[] = [
 
 const notebookTool = defineTool<NotebookAction>({
     name: 'notebook',
-    description: '📚 Grouped notebook operations.',
+    description: '📚 Notebooks by notebook ID: list, create, open/close, rename, icon, config, root child docs, and MCP read/write permissions.',
     variants: NOTEBOOK_VARIANTS,
     actionSchema: NotebookActionSchema,
     aggregateOptions: {

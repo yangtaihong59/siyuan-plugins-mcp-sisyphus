@@ -8,6 +8,52 @@ import { assertReadOnlySql } from '@/tools/search/sql-builder';
 import { createMockClient } from '../../helpers/mock-client';
 import { parseResult } from '../../helpers/parse-result';
 
+describe('search read continuation', () => {
+    it.each([2, 51])('reports SQL projection limits for %i rows without inventing a continuation', async (count) => {
+        const client = createMockClient({ request: vi.fn(async (endpoint: string) => {
+            if (endpoint === '/api/notebook/lsNotebooks') return { notebooks: [{ id: 'allowed', name: 'Test', closed: false }] };
+            if (endpoint === '/api/query/sql') return Array.from({ length: count }, (_, i) => ({ id: `row-${i}` }));
+            throw new Error(endpoint);
+        }) });
+        const result = parseResult(await callSearchTool(client, { action: 'query_sql', stmt: 'SELECT id FROM blocks LIMIT 60' },
+            buildDefaultToolConfig().search, { reload: async () => {}, canRead: () => true } as any));
+        expect(result.readInfo).toMatchObject({ scope: 'sql_query', representation: 'sql_rows', coverage: count > 50 ? 'partial' : 'unknown' });
+        expect(result.data).toHaveLength(Math.min(count, 50));
+        expect(result.nextSteps).toBeUndefined();
+    });
+
+    it('returns every match in a kernel page and follows the original filters', async () => {
+        const config = buildDefaultToolConfig();
+        const client = createMockClient({
+            readFile: async () => JSON.stringify(config),
+            request: vi.fn(async (endpoint: string, args: any) => {
+                if (endpoint === '/api/notebook/lsNotebooks') return { notebooks: [{ id: 'allowed', name: 'Test' }] };
+                if (endpoint === '/api/search/fullTextSearchBlock') return {
+                    blocks: Array.from({ length: args.page === 2 ? 3 : 32 }, (_, i) => ({
+                        id: `match-${(args.page ?? 1) === 2 ? 32 + i : i}`, box: 'allowed', content: 'needle', tag: '#tag#',
+                    })), matchedBlockCount: 35, pageCount: 2,
+                };
+                throw new Error(endpoint);
+            }),
+        });
+        const permMgr = { canRead: () => true } as any;
+        const first = parseResult(await callSearchTool(client, {
+            action: 'fulltext', query: 'needle', pageSize: 32, hasTags: true, sortBy: 'updated_desc',
+        }, config.search, permMgr));
+        expect(first.data).toHaveLength(32);
+        expect(first.total).toBeNull();
+        expect(first.hasNextPage).toBe(true);
+        expect(first.pageCount).toBe(2);
+        expect(first.readInfo).toMatchObject({ coverage: 'partial', representation: 'search_snippets' });
+        const continuation = first.nextSteps.find((step: any) => step.purpose === 'continue_read');
+        expect(continuation.arguments).toMatchObject({ query: 'needle', page: 2, pageSize: 32, hasTags: true, sortBy: 'updated_desc' });
+        const second = parseResult(await callSearchTool(client, continuation.arguments, config.search, permMgr));
+        expect(new Set([...first.data, ...second.data].map(row => row.id)).size).toBe(35);
+        expect(second.nextSteps.some((step: any) => step.purpose === 'continue_read')).toBe(false);
+        expect(second.readInfo.coverage).toBe('partial');
+    });
+});
+
 describe('search SQL read-only guard', () => {
     it('allows SELECT and WITH queries whose main statement is SELECT', () => {
         expect(() => assertReadOnlySql('SELECT * FROM blocks LIMIT 1')).not.toThrow();
@@ -41,6 +87,12 @@ describe('search SQL read-only guard', () => {
         }
     });
 
+    it('names PRAGMA and EXPLAIN instead of calling them mutations', () => {
+        expect(() => assertReadOnlySql('PRAGMA table_info(blocks)')).toThrow(/PRAGMA statements are not allowed.*schema metadata is not exposed/);
+        expect(() => assertReadOnlySql('explain SELECT 1')).toThrow(/EXPLAIN statements are not allowed/);
+        expect(() => assertReadOnlySql('PRAGMA table_info(blocks)')).toThrow(expect.objectContaining({ code: 'permission_denied', hint: expect.stringContaining('SELECT * FROM blocks LIMIT 1') }));
+    });
+
     it('blocks unsafe CTE SQL before calling the SiYuan query endpoint', async () => {
         const request = vi.fn();
         const client = createMockClient({ request });
@@ -59,6 +111,8 @@ describe('search SQL read-only guard', () => {
 
         const parsed = parseResult(result);
         expect(parsed.error.message).toMatch(/Only SELECT statements/);
+        // A rejected statement is the caller's to fix, never internal_error.
+        expect(parsed.error).toMatchObject({ type: 'permission_denied', code: 'sql_statement_not_allowed' });
         expect(request).not.toHaveBeenCalled();
     });
 });
@@ -242,12 +296,12 @@ describe('search tool filtering', () => {
     it('exposes high-priority search actions in the grouped schema', () => {
         const config = buildDefaultToolConfig();
         const [tool] = listSearchTools(config.search);
-        const actionDescription = tool.inputSchema.properties.action.description;
-        expect(actionDescription).toContain('search_refs');
-        expect(actionDescription).toContain('semantic');
-        expect(actionDescription).toContain('find_replace');
-        expect(actionDescription).toContain('search_assets');
-        expect(actionDescription).toContain('list_invalid_refs');
+        const actionEnum = tool.inputSchema.properties.action.enum;
+        expect(actionEnum).toContain('search_refs');
+        expect(actionEnum).toContain('semantic');
+        expect(actionEnum).toContain('find_replace');
+        expect(actionEnum).toContain('search_assets');
+        expect(actionEnum).toContain('list_invalid_refs');
     });
 
     it('publishes the semantic action contract without fulltext-only sort controls', () => {
@@ -425,22 +479,67 @@ describe('search tool filtering', () => {
         });
     });
 
+    it('find_replace reports before/after match counts in the ids scope, ignoring IALs', async () => {
+        const runCase = async (afterKramdown: string, args: Record<string, unknown> = {}) => {
+            let replacedYet = false;
+            const client = createMockClient({
+                request: vi.fn(async (endpoint: string) => {
+                    if (endpoint === '/api/query/sql') {
+                        return [{ id: 'block-1', root_id: 'doc-1', box: 'nb-1', path: '/doc-1.sy', type: 'p' }];
+                    }
+                    if (endpoint === '/api/block/getBlockInfo') return { id: 'block-1', rootID: 'doc-1' };
+                    if (endpoint === '/api/notebook/lsNotebooks') return { notebooks: [{ id: 'nb-1', name: 'NB', closed: false }] };
+                    if (endpoint === '/api/block/getBlockKramdown') {
+                        return {
+                            id: 'block-1',
+                            kramdown: replacedYet ? afterKramdown : 'old and old.\n{: id="block-1" custom-note="old"}',
+                        };
+                    }
+                    if (endpoint === '/api/search/findReplace') {
+                        replacedYet = true;
+                        return null;
+                    }
+                    return null;
+                }),
+            });
+            const permMgr = { reload: vi.fn(async () => undefined), canWrite: () => true, canRead: () => true, canDelete: () => true, get: () => 'rwd' };
+            const result = await callSearchTool(client, {
+                action: 'find_replace', k: 'old', r: 'new', ids: ['block-1'], ...args,
+            }, buildDefaultToolConfig().search, permMgr as never);
+            return { parsed: parseResult(result), client };
+        };
+
+        const clean = await runCase('new and new.\n{: id="block-1" custom-note="old"}');
+        expect(clean.parsed).toMatchObject({ success: true, count: 2, matchesBefore: 2, matchesRemaining: 0 });
+        expect(clean.parsed.warning).toBeUndefined();
+
+        const partial = await runCase('new and [old](x).\n{: id="block-1"}');
+        expect(partial.parsed).toMatchObject({ count: 1, matchesBefore: 2, matchesRemaining: 1 });
+        expect(partial.parsed.warning).toContain('1 match(es) remain');
+
+        // Regex mode counts with the regex itself.
+        const regex = await runCase('new and new.', { k: 'o.d', method: 3 });
+        expect(regex.parsed).toMatchObject({ count: 2, matchesBefore: 2, matchesRemaining: 0 });
+
+        // Uncountable: a replacement that re-matches, a paths scope, or query-syntax search.
+        for (const args of [{ r: 'older' }, { paths: ['nb-1'] }, { method: 1 }]) {
+            const skipped = await runCase('new and new.', args);
+            expect(skipped.parsed, JSON.stringify(args)).toMatchObject({ success: true });
+            expect(skipped.parsed.count).toBeUndefined();
+            expect(skipped.parsed.matchesBefore).toBeUndefined();
+            expect(skipped.client.request).not.toHaveBeenCalledWith('/api/block/getBlockKramdown', expect.anything());
+        }
+    });
+
     it('maps search_refs keyword alias to k while still requiring id', async () => {
+        const statements: string[] = [];
         const client = createMockClient({
             request: async (endpoint: string, body: unknown) => {
-                if (endpoint === '/api/query/sql') {
-                    return [{
-                        id: 'target-block',
-                        root_id: 'doc-1',
-                        box: 'nb-1',
-                        path: '/doc-1.sy',
-                        hpath: '/Doc',
-                        type: 'p',
-                    }];
-                }
-                expect(endpoint).toBe('/api/search/searchRefBlock');
-                expect(body).toMatchObject({ id: 'target-block', k: 'needle' });
-                return { blocks: [] };
+                expect(endpoint).toBe('/api/query/sql');
+                const stmt = (body as { stmt: string }).stmt;
+                statements.push(stmt);
+                if (stmt.includes('FROM refs')) return [];
+                return [{ id: 'target-block', root_id: 'doc-1', box: 'nb-1', path: '/doc-1.sy', hpath: '/Doc', type: 'p' }];
             },
         });
         const permMgr = {
@@ -458,6 +557,41 @@ describe('search tool filtering', () => {
         }, buildDefaultToolConfig().search, permMgr as never);
 
         expect(result.isError).toBeUndefined();
+        const refsStmt = statements.find((stmt) => stmt.includes('FROM refs'));
+        expect(refsStmt).toContain("r.def_block_id = 'target-block'");
+        expect(refsStmt).toContain("LIKE '%needle%'");
+    });
+
+    it('search_refs returns only blocks referencing the target id and is empty when nothing references it', async () => {
+        const referrers: Record<string, unknown[]> = {
+            'cited-block': [{ id: 'citing-1', root_id: 'doc-2', box: 'nb-1', path: '/doc-2.sy', hpath: '/Doc2', type: 'p', content: 'see ((cited-block))', ref_text: 'cited' }],
+        };
+        const client = createMockClient({
+            request: async (endpoint: string, body: unknown) => {
+                expect(endpoint).not.toBe('/api/search/searchRefBlock');
+                const stmt = (body as { stmt: string }).stmt;
+                if (stmt.includes('FROM refs')) {
+                    const match = /r\.def_block_id = '([^']+)'/.exec(stmt);
+                    return referrers[match?.[1] ?? ''] ?? [];
+                }
+                return [{ id: 'x', root_id: 'doc-1', box: 'nb-1', path: '/doc-1.sy', hpath: '/Doc', type: 'p' }];
+            },
+        });
+        const permMgr = {
+            reload: async () => undefined,
+            canWrite: () => true,
+            canRead: () => true,
+            canDelete: () => true,
+            get: () => 'rwd',
+        };
+
+        const empty = JSON.parse((await callSearchTool(client, { action: 'search_refs', id: 'lonely-block' }, buildDefaultToolConfig().search, permMgr as never)).content[0].text);
+        expect(empty.blocks).toEqual([]);
+        expect(empty.total).toBe(0);
+
+        const cited = JSON.parse((await callSearchTool(client, { action: 'search_refs', id: 'cited-block' }, buildDefaultToolConfig().search, permMgr as never)).content[0].text);
+        expect(cited.total).toBe(1);
+        expect(cited.blocks[0].id).toBe('citing-1');
     });
 
     it('adds notebookName to fulltext search blocks when the notebook can be resolved', async () => {
@@ -576,8 +710,9 @@ describe('search tool filtering', () => {
         expect(parsed.data[0].plainContent).toBe('before child after');
         expect(parsed.data[0].excerpt).toContain('before child after');
         expect(parsed.data[0].path).toBe('/doc-1.sy');
-        expect(parsed.total).toBe(1);
-        expect(parsed.pageCount).toBe(1);
+        expect(parsed.total).toBeNull();
+        expect(parsed.pageCount).toBe(3);
+        expect(parsed.hasNextPage).toBe(true);
         expect(parsed.returnedTotal).toBe(1);
         expect(parsed.kernelMatchedBlockCount).toBe(25);
         expect(parsed.kernelPageCount).toBe(3);
@@ -656,8 +791,8 @@ describe('search tool filtering', () => {
         expect(parseResult(result)).toMatchObject({ data: [{ n: 42 }], total: 1 });
     });
 
-    it('rejects raw SQL before execution when any notebook is unreadable', async () => {
-        const request = vi.fn(async (endpoint: string) => {
+    it('rejects unscoped tables in restricted SQL before running the caller query', async () => {
+        const request = vi.fn(async (endpoint: string, _body?: unknown) => {
             if (endpoint === '/api/notebook/lsNotebooks') {
                 return {
                     notebooks: [
@@ -666,6 +801,7 @@ describe('search tool filtering', () => {
                     ],
                 };
             }
+            if (endpoint === '/api/query/sql') return [{ name: 'blocks' }, { name: 'stat' }];
             throw new Error(`unexpected endpoint ${endpoint}`);
         });
         const client = createMockClient({ request });
@@ -679,16 +815,21 @@ describe('search tool filtering', () => {
 
         const result = await callSearchTool(client, {
             action: 'query_sql',
-            stmt: 'SELECT COUNT(*) AS n FROM blocks',
+            stmt: 'SELECT * FROM stat',
         }, buildDefaultToolConfig().search, permMgr as never);
         const parsed = parseResult(result);
 
         expect(result.isError).toBe(true);
         expect(parsed.error).toMatchObject({
-            code: 'raw_sql_unavailable_with_restricted_notebooks',
+            code: 'restricted_sql_rejected',
             reason: 'permission_scope_not_enforceable',
+            excludedNotebooks: 1,
         });
-        expect(request).not.toHaveBeenCalledWith('/api/query/sql', expect.anything());
+        expect(parsed.error.hint).toContain('blocks, spans, attributes, assets, refs, file_annotation_refs');
+        // The first words say why restricted mode is on, before the table detail.
+        expect(parsed.error.message).toMatch(/^Restricted mode is active because notebook\(s\) \S+ is unreadable; table "stat" cannot be scoped/);
+        const sqlCalls = request.mock.calls.filter(([endpoint]) => endpoint === '/api/query/sql');
+        expect(sqlCalls.every(([, body]) => String((body as { stmt: string }).stmt).startsWith('SELECT name FROM sqlite_master'))).toBe(true);
     });
 
     it('adds an indexing hint when tag search returns empty for a non-empty keyword', async () => {

@@ -5,6 +5,8 @@ export default defineConfig({
   title: 'SiYuan Sisyphus MCP & CLI',
   description: 'Documentation for SiYuan Sisyphus MCP & CLI Plugin',
   base: '/siyuan-plugins-mcp-sisyphus/',
+  // Dated acceptance reports are kept for history but not published.
+  srcExclude: ['testing/archive/**'],
 
   // 多语言配置
   locales: {
@@ -38,6 +40,7 @@ export default defineConfig({
                 { text: 'Common Tasks', link: '/reference/common-tasks' },
                 { text: 'Permissions', link: '/reference/permissions' },
                 { text: 'Path Semantics', link: '/reference/path-semantics' },
+                { text: 'Read Results', link: '/reference/read-results' },
                 { text: 'Error Types', link: '/reference/error-types' },
                 { text: 'Kernel Options', link: '/reference/kernel-options' },
                 { text: 'Tools Index', link: '/reference/tools/' },
@@ -105,6 +108,7 @@ export default defineConfig({
                 { text: '常见任务', link: '/zh/reference/common-tasks' },
                 { text: '权限模型', link: '/zh/reference/permissions' },
                 { text: '路径语义', link: '/zh/reference/path-semantics' },
+                { text: '读取范围与操作指引', link: '/zh/reference/read-results' },
                 { text: '错误类型', link: '/zh/reference/error-types' },
                 { text: '内核高级选项', link: '/zh/reference/kernel-options' },
                 { text: '工具索引', link: '/zh/reference/tools/' },

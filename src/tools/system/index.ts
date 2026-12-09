@@ -2,17 +2,7 @@ import type { SiYuanClient } from '../../api/client';
 import type { CategoryToolConfig, SystemAction } from '../../core/config';
 import { SYSTEM_ACTION_HINTS, SYSTEM_GUIDANCE } from '../../core/help';
 import type { PermissionManager } from '../../core/permissions';
-import {
-    SystemActionSchema,
-    SystemChangelogSchema,
-    SystemConfSchema,
-    SystemGetCurrentTimeSchema,
-    SystemGetVersionSchema,
-    SystemNetworkSchema,
-    SystemNotifySchema,
-    SystemPerformSyncSchema,
-    SystemWorkspaceInfoSchema,
-} from '../../core/types';
+import { SystemActionSchema, SystemChangelogSchema, SystemConfSchema, SystemGetCurrentTimeSchema, SystemGetVersionSchema, SystemNetworkSchema, SystemNotifySchema, SystemPerformSyncSchema, SystemWorkspaceInfoSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant, type ToolResult } from '../internal/shared';
 import { SYSTEM_ACTION_HANDLERS } from './handlers';
@@ -32,7 +22,7 @@ export const SYSTEM_VARIANTS: ActionVariant<SystemAction>[] = [
 
 const systemTool = defineTool<SystemAction>({
     name: 'system',
-    description: '🖥️ Grouped system and notification operations.',
+    description: '🖥️ SiYuan system info and utilities: version, current time, network, masked config, notifications, plugin changelog, sync.',
     variants: SYSTEM_VARIANTS,
     actionSchema: SystemActionSchema,
     aggregateOptions: {

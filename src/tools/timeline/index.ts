@@ -1,14 +1,6 @@
 import type { TimelineAction } from '../../core/config';
 import { TIMELINE_ACTION_HINTS, TIMELINE_GUIDANCE } from '../../core/help';
-import {
-    TimelineActionSchema,
-    TimelineCompareNodeSchema,
-    TimelineCreateNodeSchema,
-    TimelineDeleteNodeSchema,
-    TimelineListNodesSchema,
-    TimelineRollbackBlockSchema,
-    TimelineRollbackDocumentSchema,
-} from '../../core/types';
+import { TimelineActionSchema, TimelineCompareNodeSchema, TimelineCreateNodeSchema, TimelineDeleteNodeSchema, TimelineListNodesSchema, TimelineRollbackBlockSchema, TimelineRollbackDocumentSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant } from '../internal/shared';
 import { TIMELINE_ACTION_HANDLERS } from './handlers';
@@ -30,7 +22,7 @@ export const TIMELINE_VARIANTS: ActionVariant<TimelineAction>[] = [
 
 const timelineTool = defineTool<TimelineAction>({
     name: TIMELINE_TOOL_NAME,
-    description: '🕓 Grouped document timeline, snapshot diff, and rollback operations.',
+    description: '🕓 Document and global snapshot nodes: list, create, compare a document against a node, and (when enabled) delete nodes or roll back.',
     variants: TIMELINE_VARIANTS,
     actionSchema: TimelineActionSchema,
     aggregateOptions: {

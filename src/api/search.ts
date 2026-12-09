@@ -32,6 +32,15 @@ export async function querySQL(client: SiYuanClient, stmt: string): Promise<unkn
     return Array.isArray(result) ? result : [];
 }
 
+/**
+ * Flush the kernel's pending transaction and SQL index queues so a query
+ * right after a write sees it. Not a content write: it only persists what
+ * earlier writes already queued.
+ */
+export async function flushTransaction(client: SiYuanClient): Promise<void> {
+    await client.requestRead<null>('/api/sqlite/flushTransaction', {});
+}
+
 export async function searchTag(client: SiYuanClient, k: string): Promise<IResSearchTag> {
     const request: IReqSearchTag = { k };
     return client.requestRead<IResSearchTag>('/api/search/searchTag', request);
@@ -43,8 +52,18 @@ export async function getBacklinkDoc(
     keyword?: string,
     refTreeID?: string,
 ): Promise<IResGetBacklinkDoc | null> {
-    const request: IReqGetBacklinkDoc = { defID, keyword, refTreeID };
+    const request: IReqGetBacklinkDoc = { defID, keyword: keyword ?? '', refTreeID: refTreeID ?? '' };
     return client.requestRead<IResGetBacklinkDoc | null>('/api/ref/getBacklinkDoc', request);
+}
+
+export async function getBacklink2(
+    client: SiYuanClient,
+    id: string,
+    keyword?: string,
+): Promise<IResGetBacklinkDoc | null> {
+    return client.requestRead<IResGetBacklinkDoc | null>('/api/ref/getBacklink2', {
+        id, k: keyword ?? '', mk: keyword ?? '',
+    });
 }
 
 export async function getBackmentionDoc(
@@ -53,7 +72,7 @@ export async function getBackmentionDoc(
     keyword?: string,
     refTreeID?: string,
 ): Promise<IResGetBackmentionDoc | null> {
-    const request: IReqGetBackmentionDoc = { defID, keyword, refTreeID };
+    const request: IReqGetBackmentionDoc = { defID, keyword: keyword ?? '', refTreeID: refTreeID ?? '' };
     return client.requestRead<IResGetBackmentionDoc | null>('/api/ref/getBackmentionDoc', request);
 }
 

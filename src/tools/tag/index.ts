@@ -1,11 +1,6 @@
 import type { TagAction } from '../../core/config';
 import { TAG_ACTION_HINTS, TAG_GUIDANCE } from '../../core/help';
-import {
-    TagActionSchema,
-    TagListSchema,
-    TagRemoveSchema,
-    TagRenameSchema,
-} from '../../core/types';
+import { TagActionSchema, TagListSchema, TagRemoveSchema, TagRenameSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant } from '../internal/shared';
 import { TAG_ACTION_HANDLERS } from './handlers';
@@ -24,7 +19,7 @@ export const TAG_VARIANTS: ActionVariant<TagAction>[] = [
 
 const tagTool = defineTool<TagAction>({
     name: 'tag',
-    description: '🏷️ Grouped tag operations.',
+    description: '🏷️ Workspace-wide tags: list, rename, remove. There is no create action: write #tag# into Markdown to create a tag.',
     variants: TAG_VARIANTS,
     actionSchema: TagActionSchema,
     aggregateOptions: {

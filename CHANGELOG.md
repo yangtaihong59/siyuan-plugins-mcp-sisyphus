@@ -2,6 +2,61 @@
 
 本文件记录项目的主要版本变更。
 
+## v0.7.2 - 2026-12-08
+
+- `document` 新增 `export_single_html`：把一篇笔记的正文、图片、表格、公式和嵌入的本地交互网页导出为单个离线 HTML，保存到工作空间 `/temp/export`，站内与网页链接保留；CLI 对应 `document export-single-html`
+- MCP 设置页新增 Antigravity、Claude Desktop、Gemini CLI、Qwen Code、VS Code (Copilot)、Windsurf、Trae、Cline、Roo Code、Zed 共 10 个客户端的配置预设，通用 JSON 预设注明适用的 Cursor 等客户端
+- CLI 同步提升至 v0.3.1
+
+## v0.7.1 - 2026-11-08
+
+- 将 MCP HTTP 与 Kernel 会话的默认空闲超时从 30 分钟延长至 24 小时，减少长时间工作流和定时任务因空闲断连；感谢 [@lagunazeng](https://github.com/lagunazeng) 在 [#74](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/issues/74) 中反馈
+- 设置新增“会话空闲超时（分钟）”，支持自定义时长及 0 关闭空闲过期；独立 HTTP 服务支持 `SIYUAN_MCP_SESSION_IDLE_MINUTES`，过期后的 404 与重新初始化语义保持不变
+- 修复使用统计面板持续加载的问题
+
+## v0.7.0 - 2026-10-29
+
+- 严格写入预检新增写入影响预览：列出目标、变更摘要与风险标记（删除、跨笔记本、覆盖内容、不可逆等），可用 `--preview full` / `preview="full"` 查看完整前后文本；CLI 先显示预览再给提交命令
+- 存在不可读笔记本时 `query_sql` 改为受限 SQL：只允许白名单表、按可读笔记本过滤结果，执行前做内核 canary 自检，不通过即拒绝（不再整体拒绝，也不会退回不受限执行）；`PRAGMA`、变更语句改报 `permission_denied`
+- 读取结果返回 `ifMatch`，写入可带 `ifMatch` 校验目标未变；新增可选的“低风险一步写入”分级（默认关闭，在安全设置中开启）：新增类可免预检，覆盖类需带匹配的 `ifMatch`（CLI `--if-match`），危险与结构性动作仍须两步
+- `document create` 新增批量 `docs`（最多 20 篇，首个失败即停并给出逐条回执），`document set_attr` 支持 `custom-*` 属性；新增 `av.rename`，`av create` 可直接命名
+- `fs mv` 新增批量 `items:[{from,to}]`（最多 20 条，与 `from`/`to` 互斥，CLI `--items-json`）：先解析全部路径与权限并拒绝同批重复、链式/互换移动和已存在的目标，再按顺序移动，首个失败即停并给出 moved / failed / notApplied 逐条回执；仍需两步预检
+- 批量能力更易发现：`av add_rows` 的 `rows`（一次建行并写入含日期的单元格）、`document rename` 的 `items`、`document move` 的多个 `fromIDs`/`fromPaths` 写进参数说明、帮助与示例；单条 rename / set_cells / mv、单行或无单元格的 add_rows 回执附一句 `batchHint`
+- `av query` 新增可选 `includeColumns`（默认 true，false 时不返回 `columns`）；修复 `set_cells` 写主键列只写入 `text` 而界面仍显示旧值的问题：独立行主键改写为 block 值，绑定块行明确拒绝并提示改块内容；修复 `av remove_rows` / `remove_column` 提交成功后读回时仍按删除前做引用校验、误报 `readback_mismatch` 的问题
+- 按多轮 AI 体验测试修复一批问题：替换或更新块时自定义属性丢失、写入后 SQL 索引滞后、内核明确拒绝归类为 `not_applied`、数据库预检引用校验与 ID 别名（keyID/columnID）、不含时间的日期显示等；CLI 同步提升至 v0.3.0
+- 不兼容变化：`search_refs` 改为按 refs 表返回引用块并移除 `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`，`flashcard get_cards` 以 `cardID` 为主，MCP 服务端 `upload_asset` 拒绝相对路径
+- 不兼容变化（数据库读取）：`av query` 每个单元格统一为 `{ type, value, formatted }`（`structureVersion: 3`）——主键/文本为字符串，数字为 number 或 null，日期为毫秒时间戳或 `{start,end}`，单选/多选为选项名数组，关系为行 ID 数组，资源为路径数组；主键不再带内核 `created`/`updated`；`mode="primary_keys"` 同样返回规范 `rows` + `columns`，原生 `rows.values` 与 `resolvedRows` 移除；移除每次返回的 `migration` 说明
+- 不兼容变化（预检回执）：截止时间只保留 `expiresAt`（顶层与 `preflight.expiresAt`），移除 `requestIdExpiresAt`、`leaseExpiresAt` 与 `ttlMs`；目标数只保留 `preflight.counts.targetCount`（原 `counts.guardTargetCount` 改名，即提交时复核状态的不同对象数），移除顶层 `targetCount`
+
+## v0.6.13 - 2026-10-20
+
+- 修复 DSH 不适配问题：客户端不支持表单确认时跳过弹框，保留权限与安全预检
+- MCP 设置页新增 DSH 入口，支持生成 HTTP/HTTPS 与 stdio 的 Cordis YAML 配置
+
+## v0.6.12 - 2026-10-19
+
+- 修复数据库筛选默认颜色、混合筛选参数校验与载体识别，稳定安全预检、提交及无变更判断
+- 修复跨笔记本同路径文档创建、模板新增与删除读回、引用范围查询，并保留链接目标完整映射
+- 完善 SQL 权限说明、双语帮助与真实场景回归；CLI 包同步提升至 v0.2.13
+
+## v0.6.11 - 2026-10-19
+
+- 重构数据库 AV v2 入口：结构读取不再默认返回全部行，新增分页 `query`、显式 `create` 与组合 `update_view`；移除旧读取／视图配置 action 和顶层 `id` 别名，迁移方式见数据库文档
+- 加强数据库创建的稳定 ID、持久化阶段回执和幂等重放；视图修改校验承载块与目标视图，并保护未请求修改的配置，异常或结果未知时保留可核对的状态
+- 同步版本化配置迁移、双语帮助、场景 Skills 与回归验收，CLI 包同步提升至 v0.2.12；旧脚本需按 AV v2 文档调整调用
+
+## v0.6.10 - 2026-10-08
+
+- 借鉴 Notion MCP 的数据库操作指引与读取完整性说明：返回数据库 ID 用途、可直接调用的下一步参数，以及读取范围、完整程度和格式限制，减少 AI 猜测与误判
+- 修复搜索分页二次截断导致的漏项、数据库主键结果解析与权限过滤后的分页；完善视图和分组续读，CLI 支持总数未知时继续翻页
+- 统一预检、安全回执和数据库修改摘要的短哈希池，相同哈希复用短值，冲突时逐位加长，内部仍保留完整 SHA-256 校验；CLI 同步提升至 v0.2.11
+
+## v0.6.9 - 2026-10-01
+
+- 精简 MCP 全局说明、工具与重复参数描述，默认 14 个工具的静态提示载荷字符数减少约 61%；完整参数与排版说明按需提供，并明确路径、ID 和分页读取的使用边界
+- 修复删除文档后索引滞后导致的读回误报，正确区分资源引用扫描失败与块不存在，避免误导后续操作
+- API 审计统一读取固定版本源码，完善真实笔记本验收与双语文档；CLI 同步包含共享工具层优化与修复，版本提升至 v0.2.10
+
 ## v0.6.8 - 2026-09-30
 
 - 新增可选的思源内核托管 MCP 端点，支持 Docker／远程宿主并统一严格写入协调；内核上传单文件上限为 10 MiB，其他预算与限制见内核端点文档

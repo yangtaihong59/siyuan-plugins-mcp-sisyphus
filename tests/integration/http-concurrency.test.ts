@@ -3,8 +3,8 @@ import { createServer } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createSiYuanServer } from '@/core/server';
-import { startHttpMcpServer, type HttpMcpServerHandle } from '@/core/http-transport';
+import { createSiYuanServer } from '@/mcp/server';
+import { startHttpMcpServer, type HttpMcpServerHandle } from '@/mcp/http-transport';
 
 
 const TOOL_CONFIG_PATH = '/data/storage/petal/siyuan-plugins-mcp-sisyphus/mcpToolsConfig';
@@ -140,6 +140,62 @@ describe('HTTP MCP concurrency', () => {
         serverHandle = null;
         global.fetch = originalFetch;
         delete process.env.SIYUAN_TOKEN;
+    });
+
+    it.each([undefined, 120, 0])('honors HTTP session idle minutes %s and permits fresh initialization after expiry', async sessionIdleMinutes => {
+        serverHandle = await startHttpMcpServer({ host: '127.0.0.1', port: 0, sessionIdleMinutes, serverFactory: createSiYuanServer });
+        let sid: string | null = null;
+        const post = async (method: string) => {
+            const response = await fetch(`http://127.0.0.1:${serverHandle!.port}/mcp`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+                    'MCP-Protocol-Version': '2025-06-18', ...(sid ? { 'Mcp-Session-Id': sid } : {}),
+                },
+                body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: method === 'initialize'
+                    ? { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'idle-test', version: '1' } } : {} }),
+            });
+            sid = response.headers.get('mcp-session-id') ?? sid;
+            await response.text();
+            return response.status;
+        };
+        expect(await post('initialize')).toBe(200);
+        expect(sid).toBeTruthy();
+        const now = Date.now();
+        const clock = vi.spyOn(Date, 'now');
+        try {
+            clock.mockReturnValue(now + 31 * 60_000);
+            expect(await post('ping')).toBe(200);
+            clock.mockReturnValue(now + ((sessionIdleMinutes ?? 1440) + 32) * 60_000);
+            expect(await post('ping')).toBe(sessionIdleMinutes === 0 ? 200 : 404);
+            if (sessionIdleMinutes === 0) {
+                clock.mockReturnValue(now + 400 * 24 * 60 * 60_000);
+                expect(await post('ping')).toBe(200);
+            } else {
+                sid = null;
+                expect(await post('initialize')).toBe(200);
+                expect(await post('ping')).toBe(200);
+            }
+        } finally { clock.mockRestore(); }
+    });
+
+    it('expires an unknown legacy session id instead of creating a session for it', async () => {
+        const port = await getAvailablePort();
+        serverHandle = await startHttpMcpServer({ host: '127.0.0.1', port, path: '/mcp', serverFactory: createSiYuanServer });
+
+        const response = await fetch(`http://127.0.0.1:${serverHandle.port}/mcp`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json, text/event-stream',
+                'Mcp-Session-Id': 'no-such-session',
+                'MCP-Protocol-Version': '2025-06-18',
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+        });
+
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: 'session_expired' });
     });
 
     it('accepts two concurrent HTTP clients with isolated sessions', async () => {
@@ -316,6 +372,25 @@ describe('HTTP MCP concurrency', () => {
         expect(confirm).toHaveBeenCalledTimes(1);
         expect(syncResult.isError).not.toBe(true);
         expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/api/sync/performSync'))).toBe(true);
+    });
+
+    it.each([{}, { elicitation: { url: {} } }])('runs without optional form UI but retains strict write checks: %j', async capabilities => {
+        serverHandle = await startHttpMcpServer({ host: '127.0.0.1', port: await getAvailablePort(), path: '/mcp', serverFactory: createSiYuanServer });
+        const client = new Client({ name: 'no-form-client', version: '1.0.0' }, {
+            capabilities, versionNegotiation: { mode: 'auto' },
+        });
+        const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${serverHandle.port}/mcp`));
+        clients.push(client);
+        transports.push(transport);
+        await client.connect(transport);
+        expect(client.getNegotiatedProtocolVersion()).toBe('2026-07-28');
+        const sync = await client.callTool({ name: 'system', arguments: { action: 'perform_sync' } });
+        expect(sync.isError).not.toBe(true);
+        expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/api/sync/performSync'))).toBe(true);
+        const move = await client.callTool({ name: 'block', arguments: { action: 'move', id: 'source', parentID: 'doc' } });
+        expect(move.isError).toBe(true);
+        expect(JSON.stringify(parseToolResultText(move))).toContain('precondition_required');
+        expect(vi.mocked(global.fetch).mock.calls.some(([url]) => String(url).includes('/api/block/moveBlock'))).toBe(false);
     });
 
     it.each([

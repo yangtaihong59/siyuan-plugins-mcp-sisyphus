@@ -43,7 +43,7 @@ Path shape:
 ## High-risk Actions
 
 - `rm` deletes a document and requires explicit confirmation.
-- `mv` moves or renames a document and requires explicit confirmation.
+- `mv` moves or renames a document and requires explicit confirmation. `items:[{from,to}]` moves up to 20 documents in one call (mutually exclusive with `from`/`to`; CLI `--items-json`). Every source, destination and permission is resolved before the first move; duplicate sources or destinations, chained/swapped moves and existing destinations are rejected with nothing moved. Moves then run in order and the first failure stops the batch: the receipt lists `moved`, `failed` (`not_applied` or `unknown`) and the never-sent `notApplied` items, so resend only the items that were not moved. A batch still uses the two-step preflight.
 
 ## Examples
 
@@ -86,3 +86,5 @@ CLI: `siyuan fs reorder --path "/Ideas" --ordered-paths-json '["/Ideas/Know Your
 When `fs.read` reports complex blocks or the task needs SiYuan-specific block layout, metadata, SQL, backlinks, assets, or database operations, switch to `document`, `block`, `search`, `file`, or `av`.
 
 Read guards: each child-list/block HTTP response is limited to 1 MiB; cumulative enumeration is limited to 4 MiB of metadata, 50000 blocks, and 128 levels. Exceeding these limits fails explicitly, without an unbounded fallback. These guards bound MCP/CLI-side reads, not the kernel memory used to generate a response.
+
+See [Read scope and database guidance](../read-results.md).

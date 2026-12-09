@@ -1,9 +1,20 @@
+import { firstJsonDifferencePath } from '@/shared/canonical-state';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isDangerousAction } from '@/core/config';
 import { callAvTool, listAvTools } from '@/tools/av';
-import { firstJsonDifferencePath, projectAvStateWithoutColumnOptions } from '@/tools/av/handlers';
+import { projectAvStateWithoutColumnOptions } from '@/tools/av/column-handlers';
+import { AV_ADD_ROWS_CONTEXT } from '@/tools/av/add-rows-plan';
+import { BATCH_HINTS } from '@/tools/internal/batch-hints';
 import type { ToolResult } from '@/tools/internal/shared';
+import { withRequestSemantics } from '../../helpers/mock-client';
+import { requestError } from '../../helpers/request-error';
+
+// UI refresh is covered by ui-refresh.test.ts; AV assertions compare the bare tool payload.
+vi.mock('@/tools/internal/ui-refresh', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/tools/internal/ui-refresh')>()),
+    applyUiRefresh: vi.fn(async (_client: unknown, result: unknown) => result),
+}));
 
 vi.mock('@/tools/internal/context', () => ({
     ensurePermissionForDocumentId: vi.fn(async () => ({
@@ -66,13 +77,34 @@ vi.mock('@/api/transaction', () => ({
     performTransactions: vi.fn(),
 }));
 
+/**
+ * Real SiYuan returns a NodeAttributeView opening tag for every registered
+ * mirror carrier. Mirror registration alone is not carrier proof, so fixtures
+ * that register carriers must also expose their DOM.
+ */
+async function syncCarrierDomWithMirrors(avIDs: string[]): Promise<void> {
+    const avApi = await import('@/api/av');
+    const blockApi = await import('@/api/block');
+    const carriers = new Map<string, string>();
+    for (const avID of avIDs) {
+        const mirrors = await avApi.getMirrorDatabaseBlocks({} as never, avID);
+        for (const ref of mirrors?.refDefs ?? []) if (ref.refID) carriers.set(ref.refID, avID);
+    }
+    const fallback = vi.mocked(blockApi.getBlockDOM).getMockImplementation();
+    vi.mocked(blockApi.getBlockDOM).mockImplementation(async (clientArg, id) => {
+        const avID = carriers.get(id as string);
+        if (avID) return { id, dom: `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>` } as never;
+        return fallback ? fallback(clientArg, id) : { id, dom: '' } as never;
+    });
+}
+
 describe('av tool', () => {
     const enabledActions = <T extends string>(...actions: T[]) => ({
         enabled: true,
         actions: Object.fromEntries(actions.map((action) => [action, true])) as Record<T, boolean>,
     });
 
-    const client = {} as any;
+    const client = withRequestSemantics({} as any);
     const permMgr = {
         reload: vi.fn(async () => undefined),
         canRead: vi.fn(() => true),
@@ -133,9 +165,9 @@ describe('av tool', () => {
         vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
             id,
             dom: typeof id === 'string' && id.startsWith('db-block')
-                ? '<div data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>'
+                ? `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>`
                 : typeof id === 'string' && id === 'av-block-new'
-                    ? '<div data-type="NodeAttributeView" data-av-id="av-new" class="av"></div>'
+                    ? `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="av-new" class="av"></div>`
                     : '<div class="p"></div>',
         }));
         vi.mocked(transactionApi.performTransactions).mockResolvedValue([{
@@ -182,8 +214,8 @@ describe('av tool', () => {
             sorts: [{ field: 'updated' }],
         });
 
-        // Reset client.request so applyUiRefresh is skipped by default in AV tests
-        client.request = undefined;
+        // Default kernel stub: readDir lists no AV files for the primary-key fallback.
+        client.request = vi.fn(async () => null);
     });
 
     it('exports set_cells cells with nested array item schemas intact', () => {
@@ -239,7 +271,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: alreadyApplied });
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'fixture-db-block' }] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: 'fixture-db-block', dom: `<div data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
+            id: 'fixture-db-block', dom: `<div data-node-id="fixture-db-block" data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -303,7 +335,7 @@ describe('av tool', () => {
         ((observedPostimage.keyValues[1] as any).key.options) = [{ name: 'New', color: '2', desc: '' }];
         vi.mocked(avApi.getAttributeView).mockResolvedValueOnce({ av: before }).mockResolvedValueOnce({ av: observedPostimage });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: 'db-block-options', dom: '<div data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>',
+            id: 'db-block-options', dom: `<div data-node-id="db-block-options" data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>`,
         });
         vi.mocked(transactionApi.performTransactions).mockRejectedValue(new Error('transport response lost'));
 
@@ -470,7 +502,7 @@ describe('av tool', () => {
         expect(JSON.stringify(protectedBefore)).not.toBe(JSON.stringify(protectedAfter));
         vi.mocked(avApi.getAttributeView).mockResolvedValueOnce({ av: before }).mockResolvedValueOnce({ av: after });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: carrierID, dom: `<div data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
+            id: carrierID, dom: `<div data-node-id="${carrierID}" data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -667,10 +699,10 @@ describe('av tool', () => {
         });
     });
 
-    it('publishes JSON types for render creation parameters', () => {
-        const [tool] = listAvTools(enabledActions('render'));
+    it('publishes read-only query parameters', () => {
+        const [tool] = listAvTools(enabledActions('query'));
 
-        expect(tool.inputSchema.properties.createIfNotExist.type).toBe('boolean');
+        expect(tool.inputSchema.properties.createIfNotExist).toBeUndefined();
         expect(tool.inputSchema.properties.groupPaging.type).toBe('object');
         expect(tool.inputSchema.properties.page.type).toBe('integer');
     });
@@ -710,6 +742,7 @@ describe('av tool', () => {
         };
         const after = { ...source, newItemTemplates: [persistedTemplate], defaultTemplateID: templateID };
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: databaseBlockID }] });
+        await syncCarrierDomWithMirrors([avID]);
         vi.mocked(avApi.getAttributeView)
             .mockResolvedValueOnce({ av: source })
             .mockResolvedValueOnce({ av: after });
@@ -736,8 +769,8 @@ describe('av tool', () => {
             avID,
             defaultTemplateID: templateID,
         });
-        expect(payload.templatePreimageHash).toMatch(/^sha256:v1:/);
-        expect(payload.templatePostimageHash).toMatch(/^sha256:v1:/);
+        expect(payload.templatePreimageHash).toMatch(/^[a-f0-9]{4,64}$/);
+        expect(payload.templatePostimageHash).toMatch(/^[a-f0-9]{4,64}$/);
     });
 
     it('accepts a template field for a newly added v3.8 key whose empty values list is omitted', async () => {
@@ -771,6 +804,7 @@ describe('av tool', () => {
         };
         const after = { ...source, newItemTemplates: [requestedTemplate], defaultTemplateID: templateID };
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: databaseBlockID }] });
+        await syncCarrierDomWithMirrors([avID]);
         vi.mocked(avApi.getAttributeView)
             .mockResolvedValueOnce({ av: source })
             .mockResolvedValueOnce({ av: after });
@@ -809,7 +843,7 @@ describe('av tool', () => {
             },
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: databaseBlockID, dom: `<div data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
+            id: databaseBlockID, dom: `<div data-node-id="${databaseBlockID}" data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -842,7 +876,7 @@ describe('av tool', () => {
         const observedPostimage = { ...preimage, newItemTemplates: [{ id: templateID, name: 'Inbox', targetType: 'detached' }], defaultTemplateID: templateID };
         vi.mocked(avApi.getAttributeView).mockResolvedValueOnce({ av: preimage }).mockResolvedValueOnce({ av: observedPostimage });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: databaseBlockID, dom: `<div data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
+            id: databaseBlockID, dom: `<div data-node-id="${databaseBlockID}" data-type="NodeAttributeView" data-av-id="${avID}" class="av"></div>`,
         });
         vi.mocked(transactionApi.performTransactions).mockRejectedValue(new Error('template response lost'));
 
@@ -866,6 +900,7 @@ describe('av tool', () => {
         const databaseBlockID = '20260813000010-jjjjjjj';
         const templateID = '20260813000000-aaaaaaa';
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: databaseBlockID }] });
+        await syncCarrierDomWithMirrors([avID]);
         vi.mocked(avApi.getAttributeView).mockResolvedValue({
             av: {
                 id: avID,
@@ -949,6 +984,7 @@ describe('av tool', () => {
             ],
         };
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: databaseBlockID }] });
+        await syncCarrierDomWithMirrors([avID]);
         vi.mocked(avApi.getAttributeView)
             .mockResolvedValueOnce({ av: source })
             .mockResolvedValueOnce({ av: after });
@@ -1003,6 +1039,7 @@ describe('av tool', () => {
             }],
         };
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: databaseBlockID }] });
+        await syncCarrierDomWithMirrors([avID]);
         vi.mocked(avApi.getAttributeView)
             .mockResolvedValueOnce({ av: source })
             .mockResolvedValueOnce({ av: after });
@@ -1073,6 +1110,7 @@ describe('av tool', () => {
                 : id === sourceAvID ? { refDefs: [{ refID: sourceBlockID }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, '20260813000005-fffffff']);
         vi.mocked(avApi.setAttributeViewBlockAttr).mockResolvedValue({ value: {} });
 
         const result = await callAvTool(client, {
@@ -1149,6 +1187,7 @@ describe('av tool', () => {
                 : id === destinationAvID ? { refDefs: [{ refID: '20260813001013-kkkkkkk' }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
         vi.mocked(avApi.setAttributeViewBlockAttr).mockResolvedValue({ value: {} });
 
         const result = await callAvTool(client, {
@@ -1204,6 +1243,7 @@ describe('av tool', () => {
                 : id === destinationAvID ? { refDefs: [{ refID: '20260813001213-kkkkkkk' }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
         vi.mocked(avApi.setAttributeViewBlockAttr).mockImplementation(async (_clientArg, payload) => {
             const blockIDs = ((payload.value.relation as Record<string, unknown>).blockIDs as string[]);
             source = {
@@ -1268,7 +1308,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: sourceBlockID,
-            dom: `<div data-type="NodeAttributeView" data-av-id="${sourceAvID}" class="av"></div>`,
+            dom: `<div data-node-id="${sourceBlockID}" data-type="NodeAttributeView" data-av-id="${sourceAvID}" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -1317,6 +1357,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockImplementation(async (_clientArg, id) => (
             id === destinationAvID ? { refDefs: [{ refID: '20260813000111-kkkkkkk' }] } : { refDefs: [{ refID: sourceBlockID }] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
 
         const result = await callAvTool(client, {
             action: 'set_relation', avID: sourceAvID, blockID: sourceBlockID,
@@ -1370,6 +1411,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockImplementation(async (_clientArg, id) => (
             id === destinationAvID ? { refDefs: [{ refID: '20260813000211-kkkkkkk' }] } : { refDefs: [{ refID: sourceBlockID }] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
         vi.mocked(avApi.setAttributeViewBlockAttr).mockRejectedValue(new Error('relation response lost'));
 
         const result = await callAvTool(client, {
@@ -1429,6 +1471,7 @@ describe('av tool', () => {
                 : id === destinationAvID ? { refDefs: [{ refID: destinationBlockID }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
 
         const result = await callAvTool(client, {
             action: 'configure_two_way_relation',
@@ -1485,7 +1528,7 @@ describe('av tool', () => {
         ));
         vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
             id,
-            dom: `<div data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
+            dom: `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
         }));
 
         const result = await callAvTool(client, {
@@ -1523,7 +1566,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: destinationBlockID }] });
         vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
             id,
-            dom: `<div data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
+            dom: `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
         }));
         vi.mocked(transactionApi.performTransactions).mockRejectedValue(new Error('two-way response lost'));
 
@@ -1585,6 +1628,7 @@ describe('av tool', () => {
                 : id === destinationAvID ? { refDefs: [{ refID: destinationBlockID }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
 
         const result = await callAvTool(client, {
             action: 'configure_rollup',
@@ -1634,7 +1678,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: destinationBlockID }] });
         vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
             id,
-            dom: `<div data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
+            dom: `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
         }));
 
         const result = await callAvTool(client, {
@@ -1691,6 +1735,7 @@ describe('av tool', () => {
                 : id === destinationAvID ? { refDefs: [{ refID: destinationBlockID }] }
                     : { refDefs: [] }
         ));
+        await syncCarrierDomWithMirrors([sourceAvID, destinationAvID]);
 
         const result = await callAvTool(client, {
             action: 'configure_rollup', avID: sourceAvID, blockID: sourceBlockID, keyID: rollupKeyID,
@@ -1732,7 +1777,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: destinationBlockID }] });
         vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
             id,
-            dom: `<div data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
+            dom: `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${id === sourceBlockID ? sourceAvID : destinationAvID}" class="av"></div>`,
         }));
         vi.mocked(transactionApi.performTransactions).mockRejectedValue(new Error('rollup response lost'));
 
@@ -1792,6 +1837,7 @@ describe('av tool', () => {
         });
 
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'set_cells',
             avID: 'av-1',
@@ -1799,6 +1845,50 @@ describe('av tool', () => {
             columnID: 'col-1',
             valueType: 'number',
         });
+    });
+
+    it('writes a detached primary key as a block value and rejects a bound row primary key', async () => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({
+            av: {
+                id: 'av-1',
+                keyValues: [{
+                    key: { id: 'pk', type: 'block' },
+                    values: [
+                        { id: 'v-1', blockID: 'row-1', isDetached: true, block: { content: 'Dentist' } },
+                        { id: 'v-2', blockID: 'row-2', block: { id: 'block-2', content: 'Bound' } },
+                    ],
+                }],
+            },
+        });
+        const detached = await callAvTool(client, { action: 'set_cells', avID: 'av-1', rowID: 'row-1', columnID: 'pk', valueType: 'text', text: 'Dentist (moved)' }, enabledActions('set_cells'), permMgr);
+        expect(detached.isError).toBeUndefined();
+        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0].data).toEqual({
+            keyID: 'pk', blockID: 'row-1', type: 'block', isDetached: true, block: { content: 'Dentist (moved)' },
+        });
+        const bound = await callAvTool(client, { action: 'set_cells', avID: 'av-1', rowID: 'row-2', columnID: 'pk', valueType: 'text', text: 'x' }, enabledActions('set_cells'), permMgr);
+        expect(bound.isError).toBe(true);
+        expect(JSON.parse(bound.content[0].text).error).toMatchObject({ type: 'validation_error', reason: 'primary_key_cell' });
+        expect(JSON.parse(bound.content[0].text).error.message).toContain('bound to block block-2');
+    });
+
+    it('adds batchHint to single-cell set_cells only', async () => {
+        const avApi = await import('@/api/av');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({
+            av: { id: 'av-1', keyValues: [
+                { key: { id: 'pk', type: 'block' }, values: [{ id: 'p1', blockID: 'row-1', block: { id: 'block-1' } }, { id: 'p2', blockID: 'row-2', block: { id: 'block-2' } }] },
+                { key: { id: 'col-1', type: 'number' }, values: [] },
+            ] },
+        });
+        const single = JSON.parse((await callAvTool(client, { action: 'set_cells', avID: 'av-1', rowID: 'row-1', columnID: 'col-1', valueType: 'number', number: 1 }, enabledActions('set_cells'), permMgr)).content[0].text);
+        expect(single.batchHint, JSON.stringify(single)).toBe(BATCH_HINTS.avSetCells);
+        const batch = JSON.parse((await callAvTool(client, { action: 'set_cells', avID: 'av-1', cells: [
+            { rowID: 'row-1', columnID: 'col-1', valueType: 'number', number: 1 },
+            { rowID: 'row-2', columnID: 'col-1', valueType: 'number', number: 2 },
+        ] }, enabledActions('set_cells'), permMgr)).content[0].text);
+        expect(batch.updated).toBe(2);
+        expect(batch.batchHint).toBeUndefined();
     });
 
     it('maps mAsset set_cells input into the kernel value payload', async () => {
@@ -1847,6 +1937,7 @@ describe('av tool', () => {
         });
 
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'set_cells',
             avID: 'av-1',
@@ -1897,6 +1988,7 @@ describe('av tool', () => {
         });
 
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'set_cells',
             avID: 'av-1',
@@ -2036,12 +2128,28 @@ describe('av tool', () => {
             },
         });
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'set_cells',
             avID: 'av-1',
             rowID: 'row-2',
             columnID: 'col-note',
             valueType: 'text',
+        });
+    });
+
+    it('keeps the carrier-selected view in generated read guidance', async () => {
+        const avApi = await import('@/api/av');
+        const config = (await import('@/core/config')).buildDefaultToolConfig();
+        const readClient = { readFile: async () => JSON.stringify(config) } as any;
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: {
+            id: 'av-1', viewID: 'database-default', views: [{ id: 'database-default' }], keyValues: [],
+        } });
+        const result = await callAvTool(readClient, { action: 'get', scope: 'raw', avID: 'av-1', blockID: 'db-block-1' }, enabledActions('get'), permMgr);
+        const value = JSON.parse(result.content[0].text);
+        expect(result.isError).toBeUndefined();
+        expect(value.nextSteps.find(step => step.purpose === 'read_view').arguments).toEqual({
+            action: 'query', avID: 'av-1', blockID: 'db-block-1', viewID: 'database-default',
         });
     });
 
@@ -2063,7 +2171,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>`,
         });
         const result = await callAvTool(client, {
             action: 'set_cells',
@@ -2089,6 +2197,7 @@ describe('av tool', () => {
             },
         });
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'set_cells',
             avID: 'av-1',
@@ -2100,17 +2209,36 @@ describe('av tool', () => {
 
     it('returns the AV payload for get', async () => {
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-1',
         }, enabledActions('get'), permMgr);
 
         expect(JSON.parse(result.content[0].text)).toMatchObject({
-            id: 'av-1',
+            avID: 'av-1',
             av: { id: 'av-1' },
             resolvedRows: [
                 { rowID: 'row-1', sourceBlockID: 'block-1', valueIDs: ['val-1'] },
             ],
         });
+    });
+
+    it('rejects a parent document even when SiYuan registered it as a mirror block', async () => {
+        const avApi = await import('@/api/av');
+        const blockApi = await import('@/api/block');
+
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: 'av-empty', keyValues: [] } });
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'doc-parent' }, { refID: 'db-block-empty' }] });
+        vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
+            id,
+            dom: id === 'doc-parent'
+                ? '<div data-node-id="db-block-empty" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>'
+                : `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
+        }) as never);
+
+        const result = await callAvTool(client, { action: 'get', avID: 'av-empty', blockID: 'doc-parent' }, enabledActions('get'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(JSON.parse(result.content[0].text).error).toMatchObject({ type: 'validation_error' });
     });
 
     it('uses explicit blockID to resolve get permissions for an empty AV', async () => {
@@ -2126,18 +2254,18 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-empty',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>',
+            dom: `<div data-node-id="db-block-empty" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-empty',
             blockID: 'db-block-empty',
         }, enabledActions('get'), permMgr);
 
         expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'db-block-empty', 'read');
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            id: 'av-empty',
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            avID: 'av-empty',
             av: {
                 id: 'av-empty',
                 keyValues: [],
@@ -2159,7 +2287,7 @@ describe('av tool', () => {
         vi.mocked(searchApi.querySQL).mockResolvedValue([{ id: 'db-block-empty' }]);
 
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-empty',
         }, enabledActions('get'), permMgr);
 
@@ -2167,8 +2295,8 @@ describe('av tool', () => {
         expect(vi.mocked(searchApi.querySQL).mock.calls[0][1]).toContain('av-empty');
         expect(vi.mocked(context.resolveResultItemContext)).not.toHaveBeenCalled();
         expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'db-block-empty', 'read');
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            id: 'av-empty',
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            avID: 'av-empty',
             av: {
                 id: 'av-empty',
                 keyValues: [],
@@ -2207,12 +2335,12 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-misaligned',
         }, enabledActions('get'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            id: 'av-misaligned',
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            avID: 'av-misaligned',
             av: {
                 id: 'av-misaligned',
                 keyValues: [
@@ -2268,7 +2396,7 @@ describe('av tool', () => {
                 kernel: 'attribute_view_name_or_kernel_candidates',
                 fallback: 'primary_key_values',
             },
-            results: [{ id: 'av-a', avID: 'av-a', renderArgs: { action: 'render', avID: 'av-a' } }],
+            results: [{ id: 'av-a', avID: 'av-a', nextSteps: [] }],
             unresolvedResults: [],
             rawResultCount: 2,
             filteredOutCount: 1,
@@ -2342,7 +2470,7 @@ describe('av tool', () => {
                 id: 'av-a',
                 avName: '测试',
                 blockID: 'db-block-1',
-                renderArgs: { action: 'render', avID: 'av-a' },
+                nextSteps: [],
             }],
             unresolvedResults: [],
             rawResultCount: 1,
@@ -2390,7 +2518,7 @@ describe('av tool', () => {
                 avName: '测试',
                 blockID: 'row-block-1',
                 blockIDs: ['row-block-1'],
-                renderArgs: { action: 'render', avID: '20260407011715-lmkb6df' },
+                nextSteps: [],
                 rows: { values: [{ id: 'row-1', blockID: 'item-1', block: { id: 'row-block-1', content: 'av row seed' } }] },
                 matchedRowCount: 1,
                 matchSource: 'primary_key',
@@ -2460,6 +2588,64 @@ describe('av tool', () => {
         });
     });
 
+    it('renames the database and a column, resending the current column type', async () => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        const before = {
+            id: 'av-books',
+            name: '',
+            keyValues: [
+                { key: { id: 'pk', name: '主键', type: 'block' }, values: [] },
+                { key: { id: 'st', name: '单选', type: 'select' }, values: [] },
+            ],
+        };
+        const after = {
+            ...before,
+            name: '阅读清单',
+            keyValues: [
+                { key: { id: 'pk', name: '书名', type: 'block' }, values: [] },
+                before.keyValues[1],
+            ],
+        };
+        vi.mocked(avApi.getAttributeView)
+            .mockResolvedValueOnce({ av: before })
+            .mockResolvedValue({ av: after });
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'db-block-1' }] });
+
+        const result = await callAvTool(client, {
+            action: 'rename',
+            avID: 'av-books',
+            name: '阅读清单',
+            keyID: 'pk',
+            keyName: '书名',
+        }, enabledActions('rename'), permMgr);
+
+        const ops = vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations;
+        expect(ops.filter((op: { action: string }) => op.action !== 'doUpdateUpdated')).toEqual([
+            { action: 'setAttrViewName', id: 'av-books', avID: 'av-books', data: '阅读清单' },
+            { action: 'updateAttrViewCol', avID: 'av-books', id: 'pk', name: '书名', type: 'block' },
+        ]);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            success: true,
+            action: 'rename',
+            name: '阅读清单',
+            renamedColumns: [{ keyID: 'pk', from: '主键', to: '书名' }],
+        });
+    });
+
+    it('rejects an unknown column key without writing', async () => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: 'av-books', keyValues: [{ key: { id: 'pk', name: '主键', type: 'block' }, values: [] }] } });
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'db-block-1' }] });
+
+        const result = await callAvTool(client, { action: 'rename', avID: 'av-books', keyID: 'missing', keyName: 'x' }, enabledActions('rename'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('does not exist');
+        expect(transactionApi.performTransactions).not.toHaveBeenCalled();
+    });
+
     it('falls back to database block refs when an AV has no rows yet', async () => {
         const avApi = await import('@/api/av');
         const transactionApi = await import('@/api/transaction');
@@ -2481,6 +2667,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-empty',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         }, enabledActions('add_column'), permMgr);
@@ -2497,6 +2684,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-empty',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         });
@@ -2521,13 +2709,14 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
         });
         const result = await callAvTool(client, {
             action: 'add_column',
             avID: 'av-empty',
             blockID: 'db-block-explicit',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         }, enabledActions('add_column'), permMgr);
@@ -2545,6 +2734,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-empty',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         });
@@ -2569,6 +2759,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-empty',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         }, enabledActions('add_column'), permMgr);
@@ -2606,6 +2797,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-1',
             keyID: expect.stringMatching(/^\d{14}-[a-z0-9]{7}$/),
+            columnID: expect.stringMatching(/^\d{14}-[a-z0-9]{7}$/),
             keyName: '日期',
             keyType: 'date',
         });
@@ -2618,6 +2810,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-1',
             keyID: 'col-asset-1',
+            columnID: 'col-asset-1',
             keyName: '封面',
             keyType: 'mAsset',
         }, enabledActions('add_column'), permMgr);
@@ -2634,6 +2827,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-1',
             keyID: 'col-asset-1',
+            columnID: 'col-asset-1',
             keyName: '封面',
             keyType: 'mAsset',
         });
@@ -2646,6 +2840,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-1',
             keyID: 'col-line-1',
+            columnID: 'col-line-1',
             keyName: '行号',
             keyType: 'lineNumber',
         }, enabledActions('add_column'), permMgr);
@@ -2662,6 +2857,7 @@ describe('av tool', () => {
             action: 'add_column',
             avID: 'av-1',
             keyID: 'col-line-1',
+            columnID: 'col-line-1',
             keyName: '行号',
             keyType: 'lineNumber',
         });
@@ -2710,7 +2906,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
         });
         const result = await callAvTool(client, {
             action: 'remove_column',
@@ -2746,7 +2942,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -2778,7 +2974,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -2786,6 +2982,7 @@ describe('av tool', () => {
             avID: 'av-empty',
             blockID: 'db-block-explicit',
             keyID: 'col-1',
+            columnID: 'col-1',
             keyName: '备注',
             keyType: 'text',
         }, enabledActions('add_column'), permMgr);
@@ -2808,7 +3005,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -2838,7 +3035,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-other" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -3000,12 +3197,208 @@ describe('av tool', () => {
             ],
         });
         expect(JSON.parse(result.content[0].text)).toEqual({
+            batchHint: expect.stringContaining('in one call'),
             success: true,
             action: 'add_rows',
             avID: 'av-1',
             primaryKeyTexts: ['saaa'],
             rows: [{ primaryKeyText: 'saaa', rowID: (addOperation?.srcs[0] as { itemID: string }).itemID }],
             added: 1,
+        });
+    });
+
+    it('creates composite rows and writes their initial cells in two native phases', async () => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        let insertOperation: any;
+        let cellOperations: any[] = [];
+        vi.mocked(transactionApi.performTransactions).mockImplementation(async (_clientArg, transactions) => {
+            const operation = transactions[0].doOperations[0];
+            if (operation.action === 'insertAttrViewBlock') insertOperation = operation;
+            if (operation.action === 'updateAttrViewCell') cellOperations = transactions[0].doOperations;
+            return null;
+        });
+        vi.mocked(avApi.getAttributeView).mockImplementation(async () => {
+            const srcs = insertOperation?.srcs ?? [];
+            return {
+                av: {
+                    id: 'av-1',
+                    keyValues: [
+                        {
+                            key: { id: 'key-title', type: 'block' },
+                            values: srcs.map((src: any) => ({
+                                id: `value-${src.itemID}`,
+                                blockID: src.itemID,
+                                isDetached: true,
+                                block: { content: src.content },
+                            })),
+                        },
+                        {
+                            key: { id: 'key-status', type: 'select' },
+                            values: cellOperations.length > 0
+                                ? srcs.map((src: any) => ({ blockID: src.itemID, mSelect: [{ content: 'Done' }] }))
+                                : [],
+                        },
+                    ],
+                    views: [{ id: 'view-1', type: 'table', groups: [{ id: 'group-1' }] }],
+                },
+            };
+        });
+
+        const plan = {
+            rows: [{
+                index: 0,
+                clientKey: 'event-1',
+                primaryKeyText: '会议',
+                rowID: '20260101000000-event01',
+                srcID: '20260101000000-event02',
+                cells: [{ columnID: 'key-status', valueType: 'select', option: 'Done' }],
+            }],
+        };
+        const checkpoints: any[] = [];
+        const context = { plan, checkpoint: vi.fn(async (progress: any) => { checkpoints.push(progress); }) };
+
+        const result = await callAvTool(client, {
+            action: 'add_rows',
+            avID: 'av-1',
+            blockID: 'db-block-1',
+            viewID: 'view-1',
+            groupID: 'group-1',
+            rows: [{ clientKey: 'event-1', primaryKeyText: '会议', cells: [{ columnID: 'key-status', valueType: 'select', option: 'Done' }] }],
+            [AV_ADD_ROWS_CONTEXT]: context,
+        } as any, enabledActions('add_rows'), permMgr);
+
+        expect(result.isError).toBeUndefined();
+        expect(insertOperation).toMatchObject({
+            action: 'insertAttrViewBlock',
+            avID: 'av-1',
+            viewID: 'view-1',
+            groupID: 'group-1',
+            srcs: [{ itemID: '20260101000000-event01', id: '20260101000000-event02', isDetached: true, content: '会议' }],
+        });
+        expect(cellOperations.filter((operation) => operation.action === 'updateAttrViewCell')).toEqual([{
+            action: 'updateAttrViewCell',
+            avID: 'av-1',
+            keyID: 'key-status',
+            rowID: '20260101000000-event01',
+            data: expect.objectContaining({ keyID: 'key-status', blockID: '20260101000000-event01' }),
+        }]);
+        expect(checkpoints.map((item) => item.stage)).toEqual(['rows_created', 'rows_created', 'cells_written', 'verified']);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            success: true,
+            action: 'add_rows',
+            avID: 'av-1',
+            rows: [{
+                index: 0,
+                clientKey: 'event-1',
+                rowID: '20260101000000-event01',
+                primaryKeyText: '会议',
+                cellCount: 1,
+            }],
+            added: 1,
+            cellsWritten: 1,
+            stage: 'verified',
+        });
+    });
+
+    it('rejects composite add_rows with an unknown column before any write', async () => {
+        const transactionApi = await import('@/api/transaction');
+        const context = {
+            plan: { rows: [{ index: 0, clientKey: 'event-1', primaryKeyText: '会议', rowID: '20260101000000-event01', srcID: '20260101000000-event02', cells: [] }] },
+            checkpoint: vi.fn(async () => undefined),
+        };
+
+        const result = await callAvTool(client, {
+            action: 'add_rows',
+            avID: 'av-1',
+            rows: [{ clientKey: 'event-1', primaryKeyText: '会议', cells: [{ columnID: 'missing-column', valueType: 'text', text: 'x' }] }],
+            [AV_ADD_ROWS_CONTEXT]: context,
+        } as any, enabledActions('add_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: { type: 'validation_error', action: 'add_rows', reason: 'batch_validation_failed' },
+        });
+    });
+
+    it('rejects relation initial cells before any insert because the destination AV is not preflighted', async () => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({
+            av: {
+                id: 'av-1',
+                keyValues: [
+                    { key: { id: 'key-title', type: 'block' }, values: [] },
+                    { key: { id: 'key-related', type: 'relation' }, values: [] },
+                ],
+                views: [{ id: 'view-1', type: 'table', groups: [] }],
+            },
+        });
+        const context = {
+            plan: { rows: [{ index: 0, clientKey: 'event-1', primaryKeyText: '会议', rowID: '20260101000000-event01', srcID: '20260101000000-event02', cells: [] }] },
+            checkpoint: vi.fn(async () => undefined),
+        };
+
+        const result = await callAvTool(client, {
+            action: 'add_rows',
+            avID: 'av-1',
+            blockID: 'db-block-1',
+            rows: [{
+                clientKey: 'event-1',
+                primaryKeyText: '会议',
+                cells: [{ columnID: 'key-related', valueType: 'relation', relationBlockIDs: ['row-destination'] }],
+            }],
+            [AV_ADD_ROWS_CONTEXT]: context,
+        } as any, enabledActions('add_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: { type: 'validation_error', action: 'add_rows', reason: 'batch_validation_failed' },
+        });
+        expect(JSON.parse(result.content[0].text).error.message).toContain('relation');
+    });
+
+    it('rejects duplicate columns in one composite row before any insert', async () => {
+        const transactionApi = await import('@/api/transaction');
+        const context = {
+            plan: { rows: [{ index: 0, clientKey: 'event-1', primaryKeyText: '会议', rowID: '20260101000000-event01', srcID: '20260101000000-event02', cells: [] }] },
+            checkpoint: vi.fn(async () => undefined),
+        };
+
+        const result = await callAvTool(client, {
+            action: 'add_rows',
+            avID: 'av-1',
+            rows: [{
+                clientKey: 'event-1',
+                primaryKeyText: '会议',
+                cells: [
+                    { columnID: 'key-status', valueType: 'select', option: 'Done' },
+                    { columnID: 'key-status', valueType: 'select', option: 'Todo' },
+                ],
+            }],
+            [AV_ADD_ROWS_CONTEXT]: context,
+        } as any, enabledActions('add_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text).error.message).toContain('more than once');
+    });
+
+    it('rejects mixing composite rows with legacy row inputs before any write', async () => {
+        const transactionApi = await import('@/api/transaction');
+        const result = await callAvTool(client, {
+            action: 'add_rows',
+            avID: 'av-1',
+            rows: [{ clientKey: 'event-1', primaryKeyText: '会议' }],
+            primaryKeyTexts: ['会议'],
+        }, enabledActions('add_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: { type: 'validation_error', action: 'add_rows' },
         });
     });
 
@@ -3202,6 +3595,69 @@ describe('av tool', () => {
         });
     });
 
+    it('maps canonical rowIDs to native removal IDs after validation', async () => {
+        const transactionApi = await import('@/api/transaction');
+
+        const result = await callAvTool(client, {
+            action: 'remove_rows',
+            avID: 'av-1',
+            rowIDs: ['row-1'],
+        }, enabledActions('remove_rows'), permMgr);
+
+        expect(result.isError).toBeUndefined();
+        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0]).toMatchObject({
+            action: 'removeAttrViewBlock',
+            avID: 'av-1',
+            srcIDs: ['row-1'],
+        });
+        expect(JSON.parse(result.content[0].text)).toEqual({
+            success: true,
+            action: 'remove_rows',
+            avID: 'av-1',
+            rowIDs: ['row-1'],
+            srcIDs: ['row-1'],
+            removed: 1,
+        });
+    });
+
+    it('rejects remove_rows rowIDs that are not canonical AV row items without writing', async () => {
+        const transactionApi = await import('@/api/transaction');
+
+        const result = await callAvTool(client, {
+            action: 'remove_rows',
+            avID: 'av-1',
+            rowIDs: ['not-a-row'],
+        }, enabledActions('remove_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: {
+                type: 'validation_error',
+                action: 'remove_rows',
+                reason: 'row_id_not_canonical',
+                rowIDs: ['not-a-row'],
+            },
+        });
+    });
+
+    it('rejects mixing remove_rows rowIDs and srcIDs before any write', async () => {
+        const transactionApi = await import('@/api/transaction');
+
+        const result = await callAvTool(client, {
+            action: 'remove_rows',
+            avID: 'av-1',
+            rowIDs: ['row-1'],
+            srcIDs: ['row-1'],
+        }, enabledActions('remove_rows'), permMgr);
+
+        expect(result.isError).toBe(true);
+        expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: { type: 'validation_error', action: 'remove_rows' },
+        });
+    });
+
     it('uses explicit blockID permission context for remove_rows on an empty AV', async () => {
         const avApi = await import('@/api/av');
         const blockApi = await import('@/api/block');
@@ -3221,7 +3677,7 @@ describe('av tool', () => {
         vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
         });
         const result = await callAvTool(client, {
             action: 'remove_rows',
@@ -3328,7 +3784,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-explicit',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>',
+            dom: `<div data-node-id="db-block-explicit" data-type="NodeAttributeView" data-av-id="av-1" class="av"></div>`,
         });
         const result = await callAvTool(client, {
             action: 'set_cells',
@@ -3552,7 +4008,7 @@ describe('av tool', () => {
         });
         vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
             id: 'db-block-empty',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>',
+            dom: `<div data-node-id="db-block-empty" data-type="NodeAttributeView" data-av-id="av-empty" class="av"></div>`,
         });
 
         const result = await callAvTool(client, {
@@ -3794,7 +4250,12 @@ describe('av tool', () => {
         vi.mocked(avApi.getAttributeViewPrimaryKeyValues).mockResolvedValue({
             name: '记账',
             blockIDs: ['block-a', 'block-b'],
-            rows: [{ id: 'row-a' }, { id: 'row-b' }],
+            total: 3,
+            rows: { key: { id: 'primary', type: 'block' }, values: [
+                { id: 'cell-a', blockID: 'row-a', block: { id: 'block-a' } },
+                { id: 'cell-b', blockID: 'row-b', block: { id: 'block-b' } },
+                { id: 'cell-c', blockID: 'row-c', isDetached: true, block: { content: 'Independent' } },
+            ] },
         });
         vi.mocked(context.resolveResultItemContext).mockImplementation(async (_client, item) => {
             const id = item && typeof item === 'object' && 'id' in item ? (item as { id?: string }).id : undefined;
@@ -3809,15 +4270,22 @@ describe('av tool', () => {
         permMgr.canRead = vi.fn((notebook: string) => notebook !== 'blocked');
 
         const result = await callAvTool(client, {
-            action: 'get_primary_key_values',
+            action: 'query', mode: 'primary_keys',
             avID: 'av-1',
-        }, enabledActions('get_primary_key_values'), permMgr);
+        }, enabledActions('query'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
+        const parsedPk = JSON.parse(result.content[0].text);
+        expect(parsedPk.resolvedRows).toBeUndefined();
+        expect(parsedPk).toMatchObject({
             avID: 'av-1',
             name: '记账',
             blockIDs: ['block-a'],
-            rows: [{ id: 'row-a' }],
+            rows: [
+                { rowID: 'row-a', sourceBlockID: 'block-a', cells: { primary: { type: 'block', value: '', formatted: '' } } },
+                { rowID: 'row-c', isDetached: true, cells: { primary: { type: 'block', value: 'Independent', formatted: 'Independent' } } },
+            ],
+            columns: [{ columnID: 'primary', type: 'block' }],
+            readInfo: { coverage: 'partial', limitations: ['primary_key_only', 'permission_filtered'] },
             filteredOutCount: 1,
             partial: true,
             reason: 'permission_filtered',
@@ -3826,14 +4294,17 @@ describe('av tool', () => {
 
     it('renders an attribute view with optional context', async () => {
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
             viewID: 'view-1',
             page: 2,
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            data: [],
+        const parsed = JSON.parse(result.content[0].text);
+        expect(parsed).toMatchObject({
+            structureVersion: 3,
+            rows: [],
+            columns: [],
             total: 0,
             page: 2,
             pageSize: 50,
@@ -3843,14 +4314,13 @@ describe('av tool', () => {
             id: 'av-1',
             viewID: 'view-1',
             viewType: 'table',
-            view: {
-                id: 'view-1',
-                pageSize: 50,
-                columns: [],
-                rows: [],
-                rowCount: 0,
-            },
+            readInfo: { representation: 'database_rows' },
         });
+        // The previous duplicate projections must not return alongside rows.
+        expect(parsed.data).toBeUndefined();
+        expect(parsed.table).toBeUndefined();
+        expect(parsed.view).toBeUndefined();
+        expect(parsed.resolvedRows).toBeUndefined();
     });
 
     it('accepts avID alias and reads rows/columns from the kernel nested view structure', async () => {
@@ -3881,9 +4351,9 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         const parsed = JSON.parse(result.content[0].text);
         expect(result.isError).toBeUndefined();
@@ -3891,31 +4361,198 @@ describe('av tool', () => {
         expect(parsed).toMatchObject({
             avID: 'av-1',
             id: 'av-1',
-            data: [{ id: 'row-1', cells: { 'col-title': 'Paper A', 'col-done': true } }],
+            structureVersion: 3,
+            rows: [{
+                rowID: 'row-1',
+                cells: {
+                    'col-title': { type: 'text', value: 'Paper A', formatted: 'Paper A' },
+                    'col-done': { type: 'checkbox', value: true, formatted: 'true' },
+                },
+            }],
+            columns: [
+                { columnID: 'col-title', name: 'Title', type: 'text' },
+                { columnID: 'col-done', name: '完成', type: 'checkbox' },
+            ],
             total: 1,
             pageSize: 50,
-            table: {
+            pageCount: 1,
+            hasNextPage: false,
+            readInfo: {
+                representation: 'database_rows',
+                limitations: expect.arrayContaining(['cells_projected_by_columnID', 'complete_native_payload_requires_get_scope_raw']),
+            },
+        });
+        expect(parsed.migration).toBeUndefined();
+        expect(parsed.data).toBeUndefined();
+        expect(parsed.table).toBeUndefined();
+        expect(parsed.view).toBeUndefined();
+    });
+
+    it('reads real nested date formattedContent and keeps valid rows without projected cells', async () => {
+        const avApi = await import('@/api/av');
+        const epoch = 1767225600000;
+        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
+            id: 'av-1',
+            viewID: 'view-1',
+            viewType: 'table',
+            view: {
+                id: 'view-1',
+                pageSize: 50,
+                columns: [{ id: 'col-date', name: 'Event date', type: 'date' }, { id: 'col-label', name: 'Label', type: 'text' }],
+                rows: [
+                    {
+                        id: 'row-date',
+                        cells: [{
+                            id: 'val-date',
+                            value: {
+                                keyID: 'col-date',
+                                blockID: 'row-date',
+                                date: { content: epoch, isNotEmpty: true, formattedContent: '2026年1月1日' },
+                            },
+                            valueType: 1,
+                        }],
+                    },
+                    {
+                        id: 'row-wrapper-formatted',
+                        cells: [{
+                            id: 'val-wrapper',
+                            value: { keyID: 'col-label', blockID: 'row-wrapper-formatted', text: { content: 'fallback' } },
+                            formattedContent: 'wrapper display text',
+                        }],
+                    },
+                    { id: 'row-empty-projection' },
+                ],
+                rowCount: 3,
+            },
+        });
+
+        const result = await callAvTool(client, {
+            action: 'query',
+            avID: 'av-1',
+        }, enabledActions('query'), permMgr);
+        const parsed = JSON.parse(result.content[0].text);
+
+        expect(parsed.rows).toHaveLength(3);
+        expect(parsed.rows[0].cells['col-date']).toEqual({ type: 'date', value: epoch, formatted: '2026年1月1日' });
+        expect(parsed.rows[1].cells['col-label']).toEqual({ type: 'text', value: 'fallback', formatted: 'wrapper display text' });
+        expect(parsed.rows[2]).toEqual({ rowID: 'row-empty-projection', cells: {} });
+        expect(parsed.total).toBe(3);
+    });
+
+    it('reports an unset number cell as empty, not 0', async () => {
+        const avApi = await import('@/api/av');
+        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
+            id: 'av-1', viewID: 'view-1', viewType: 'table',
+            view: {
+                id: 'view-1', pageSize: 50,
+                columns: [{ id: 'col-n', name: 'Hours', type: 'number' }],
+                rows: [
+                    { id: 'row-unset', cells: [{ id: 'v1', value: { keyID: 'col-n', blockID: 'row-unset', number: { content: 0, isNotEmpty: false } }, valueType: 2 }] },
+                    { id: 'row-zero', cells: [{ id: 'v2', value: { keyID: 'col-n', blockID: 'row-zero', number: { content: 0, isNotEmpty: true, formattedContent: '0' } }, valueType: 2 }] },
+                ],
+                rowCount: 2,
+            },
+        });
+        const parsed = JSON.parse((await callAvTool(client, { action: 'query', avID: 'av-1' }, enabledActions('query'), permMgr)).content[0].text);
+        expect(parsed.rows[0].cells['col-n']).toEqual({ type: 'number', value: null, formatted: '' });
+        expect(parsed.rows[1].cells['col-n']).toEqual({ type: 'number', value: 0, formatted: '0' });
+    });
+
+    it('projects requested fields on the callTool path while always keeping rowID', async () => {
+        const avApi = await import('@/api/av');
+        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
+            id: 'av-1',
+            viewID: 'view-1',
+            viewType: 'table',
+            view: {
+                id: 'view-1',
+                pageSize: 50,
                 columns: [
                     { id: 'col-title', name: 'Title', type: 'text' },
                     { id: 'col-done', name: '完成', type: 'checkbox' },
+                    { id: 'col-note', name: 'Note', type: 'text' },
                 ],
-                rows: [{ id: 'row-1', cells: { 'col-title': 'Paper A', 'col-done': true } }],
-                rowCount: 1,
-            },
-            view: {
-                id: 'view-1',
-                name: '表格',
-                pageSize: 50,
                 rows: [{
                     id: 'row-1',
                     cells: [
-                        { id: 'val-1', value: { keyID: 'col-title', blockID: 'row-1', text: { content: 'Paper A' } } },
-                        { id: 'val-2', value: { keyID: 'col-done', blockID: 'row-1', checkbox: { checked: true } } },
+                        { id: 'val-1', value: { keyID: 'col-title', blockID: 'row-1', text: { content: 'Paper A' } }, valueType: 0 },
+                        { id: 'val-2', value: { keyID: 'col-done', blockID: 'row-1', checkbox: { checked: true } }, valueType: 10 },
+                        { id: 'val-3', value: { keyID: 'col-note', blockID: 'row-1', text: { content: 'private note' } }, valueType: 0 },
                     ],
                 }],
                 rowCount: 1,
             },
         });
+
+        const result = await callAvTool(client, {
+            action: 'query',
+            avID: 'av-1',
+            viewID: 'view-1',
+            fields: ['col-done'],
+        }, enabledActions('query'), permMgr);
+
+        const parsed = JSON.parse(result.content[0].text);
+        expect(result.isError).toBeUndefined();
+        expect(parsed.rows).toEqual([
+            { rowID: 'row-1', cells: { 'col-done': { type: 'checkbox', value: true, formatted: 'true' } } },
+        ]);
+        expect(parsed.rows[0].cells['col-title']).toBeUndefined();
+        expect(parsed.rows[0].cells['col-note']).toBeUndefined();
+        expect(parsed.columns).toEqual([{ columnID: 'col-done', name: '完成', type: 'checkbox' }]);
+        expect(parsed.total).toBe(1);
+    });
+
+    it('rejects unknown fields through the callTool validation path', async () => {
+        const avApi = await import('@/api/av');
+        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
+            id: 'av-1',
+            viewID: 'view-1',
+            viewType: 'table',
+            view: {
+                id: 'view-1',
+                pageSize: 50,
+                columns: [{ id: 'col-title', name: 'Title', type: 'text' }],
+                rows: [{ id: 'row-1', cells: [] }],
+                rowCount: 1,
+            },
+        });
+
+        const result = await callAvTool(client, {
+            action: 'query',
+            avID: 'av-1',
+            fields: ['col-missing'],
+        }, enabledActions('query'), permMgr);
+        const parsed = JSON.parse(result.content[0].text);
+
+        expect(result.isError).toBe(true);
+        expect(parsed).toMatchObject({
+            error: {
+                type: 'validation_error',
+                tool: 'av',
+                action: 'query',
+                fields: [expect.objectContaining({ path: 'fields', message: expect.stringContaining('col-missing') })],
+            },
+        });
+        expect(parsed.rows).toBeUndefined();
+    });
+
+    it('rejects fields in primary-key mode', async () => {
+        const avApi = await import('@/api/av');
+        const result = await callAvTool(client, {
+            action: 'query',
+            avID: 'av-1',
+            mode: 'primary_keys',
+            fields: ['col-title'],
+        }, enabledActions('query'), permMgr);
+
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            error: {
+                type: 'validation_error',
+                fields: [expect.objectContaining({ path: 'fields', message: expect.stringContaining('primary_keys') })],
+            },
+        });
+        expect(vi.mocked(avApi.getAttributeViewPrimaryKeyValues)).not.toHaveBeenCalled();
+        expect(vi.mocked(avApi.renderAttributeView)).not.toHaveBeenCalled();
     });
 
     it('computes pagination from kernel rowCount and the effective page size', async () => {
@@ -3933,15 +4570,15 @@ describe('av tool', () => {
         vi.mocked(avApi.renderAttributeView).mockResolvedValue({ id: 'av-1', viewID: 'view-1', viewType: 'table', view });
 
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
             page: 3,
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         const parsed = JSON.parse(result.content[0].text);
-        expect(parsed.data).toHaveLength(20);
-        expect(parsed.data[0]).toMatchObject({ id: 'row-1', cells: { 'col-title': 'Item 1' } });
-        expect(parsed.data[19]).toMatchObject({ id: 'row-20', cells: { 'col-title': 'Item 20' } });
+        expect(parsed.rows).toHaveLength(20);
+        expect(parsed.rows[0]).toMatchObject({ rowID: 'row-1', cells: { 'col-title': { value: 'Item 1' } } });
+        expect(parsed.rows[19]).toMatchObject({ rowID: 'row-20', cells: { 'col-title': { value: 'Item 20' } } });
         expect(parsed).toMatchObject({
             total: 120,
             page: 3,
@@ -3967,14 +4604,14 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
             pageSize: -1,
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         const parsed = JSON.parse(result.content[0].text);
         expect(parsed).toMatchObject({
-            data: [],
+            rows: [],
             total: 120,
             page: 1,
             pageSize: 50,
@@ -4021,28 +4658,25 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         const parsed = JSON.parse(result.content[0].text);
-        expect(parsed.data).toHaveLength(3);
-        expect(parsed.data[0]).toMatchObject({ id: 'grow-1', cells: { 'col-title': 'Alpha' } });
-        expect(parsed.data[2]).toMatchObject({ id: 'grow-3', cells: { 'col-title': 'Gamma' } });
+        expect(parsed.rows).toHaveLength(3);
+        expect(parsed.rows[0]).toMatchObject({ rowID: 'grow-1', groupID: 'grp-1', cells: { 'col-title': { value: 'Alpha' } } });
+        expect(parsed.rows[2]).toMatchObject({ rowID: 'grow-3', groupID: 'grp-2', cells: { 'col-title': { value: 'Gamma' } } });
         expect(parsed).toMatchObject({
             total: 3,
             pageSize: 50,
             pageCount: 1,
             hasNextPage: false,
-            table: {
-                rows: [
-                    { id: 'grow-1', cells: { 'col-title': 'Alpha' } },
-                    { id: 'grow-2', cells: { 'col-title': 'Beta' } },
-                    { id: 'grow-3', cells: { 'col-title': 'Gamma' } },
-                ],
-                rowCount: 3,
-            },
+            groups: [
+                { groupID: 'grp-1', name: 'A 组', rowCount: 2 },
+                { groupID: 'grp-2', name: 'B 组', rowCount: 1 },
+            ],
         });
+        expect(parsed.table).toBeUndefined();
     });
 
     it('computes grouped pagination from the largest group instead of summed rowCount', async () => {
@@ -4065,9 +4699,9 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             avID: 'av-1',
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         expect(JSON.parse(result.content[0].text)).toMatchObject({
             total: 80,
@@ -4077,343 +4711,18 @@ describe('av tool', () => {
         });
     });
 
-    it('requires avID when createIfNotExist is not enabled', async () => {
+    it('requires avID for query', async () => {
         const avApi = await import('@/api/av');
         const result = await callAvTool(client, {
-            action: 'render',
+            action: 'query',
             blockID: 'target-doc',
-        }, enabledActions('render'), permMgr);
+        }, enabledActions('query'), permMgr);
 
         expect(JSON.parse(result.content[0].text)).toMatchObject({
             error: {
-                type: 'internal_error',
+                type: 'validation_error',
                 tool: 'av',
-                action: 'render',
-                message: 'av(action="render") requires avID unless createIfNotExist=true is provided.',
-            },
-        });
-        expect(vi.mocked(avApi.renderAttributeView)).not.toHaveBeenCalled();
-    });
-
-    it('renders and initializes a new attribute view using blockID as permission context', async () => {
-        const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-        const context = await import('@/tools/internal/context');
-        const transactionApi = await import('@/api/transaction');
-
-        vi.mocked(avApi.getAttributeView).mockResolvedValue({
-            av: {
-                id: 'av-new',
-                keyValues: [],
-            },
-        });
-        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
-            id: 'av-new',
-            viewID: 'view-new',
-            viewType: 'table',
-            view: {
-                id: 'view-new',
-                pageSize: 50,
-                columns: [{ name: '主键' }, { name: '单选' }],
-                rows: [],
-                rowCount: 0,
-            },
-        });
-        vi.mocked(avApi.getMirrorDatabaseBlocks).mockImplementation(async () => {
-            const blockID = vi.mocked(transactionApi.performTransactions).mock.calls[0]?.[1]?.[0]?.doOperations?.[0]?.id;
-            return { refDefs: typeof blockID === 'string' ? [{ refID: blockID }] : [] };
-        });
-        vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: 'av-block-new',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-new" class="av"></div>',
-        });
-
-        const result = await callAvTool(client, {
-            action: 'render',
-            avID: 'av-new',
-            blockID: 'target-doc',
-            createIfNotExist: true,
-        }, enabledActions('render'), permMgr);
-
-        expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'target-doc', 'write');
-        expect(vi.mocked(avApi.renderAttributeView)).toHaveBeenCalledWith(client, {
-            id: 'av-new',
-            blockID: 'target-doc',
-            viewID: undefined,
-            page: undefined,
-            pageSize: undefined,
-            query: undefined,
-            groupPaging: undefined,
-            createIfNotExist: true,
-        });
-        expect(vi.mocked(blockApi.appendBlock)).not.toHaveBeenCalled();
-        const insertedBlockID = vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0].id;
-        expect(insertedBlockID).toMatch(/^\d{14}-[a-z0-9]{7}$/);
-        expect(vi.mocked(transactionApi.performTransactions)).toHaveBeenCalledWith(client, [{
-            doOperations: [{
-                action: 'insert',
-                id: insertedBlockID,
-                data: `<div data-spun="1"><div class="av" data-node-id="${insertedBlockID}" data-av-id="av-new" data-type="NodeAttributeView" data-av-type="table"></div></div>`,
-                parentID: 'target-doc',
-            }],
-            undoOperations: [{
-                action: 'delete',
-                id: insertedBlockID,
-            }],
-        }]);
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            data: [],
-            total: 0,
-            page: 1,
-            pageSize: 50,
-            pageCount: 1,
-            hasNextPage: false,
-            avID: 'av-new',
-            id: 'av-new',
-            viewID: 'view-new',
-            viewType: 'table',
-            view: {
-                id: 'view-new',
-                pageSize: 50,
-                columns: [{ name: '主键' }, { name: '单选' }],
-                rows: [],
-                rowCount: 0,
-            },
-            generatedAvID: false,
-            materialized: true,
-            blockID: insertedBlockID,
-            parentID: 'target-doc',
-            databaseBlockRegistrationVerified: true,
-        });
-    });
-
-    it('auto-generates an avID and materializes the database block when creating without id', async () => {
-        const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-        const context = await import('@/tools/internal/context');
-        const transactionApi = await import('@/api/transaction');
-
-        vi.mocked(avApi.renderAttributeView).mockImplementation(async (_clientArg, payload) => ({
-            id: payload.id,
-            viewID: 'view-new',
-            viewType: 'table',
-            view: {
-                id: 'view-new',
-                pageSize: 50,
-                columns: [{ name: '主键' }, { name: '单选' }],
-                rows: [],
-                rowCount: 0,
-            },
-        }));
-        vi.mocked(avApi.getMirrorDatabaseBlocks).mockImplementation(async () => {
-            const blockID = vi.mocked(transactionApi.performTransactions).mock.calls[0]?.[1]?.[0]?.doOperations?.[0]?.id;
-            return { refDefs: typeof blockID === 'string' ? [{ refID: blockID }] : [] };
-        });
-
-        const result = await callAvTool(client, {
-            action: 'render',
-            blockID: 'target-doc',
-            createIfNotExist: true,
-        }, enabledActions('render'), permMgr);
-
-        const renderPayload = vi.mocked(avApi.renderAttributeView).mock.calls[0][1];
-        expect(renderPayload.id).toMatch(/^\d{14}-[a-z0-9]{7}$/);
-        expect(renderPayload).toMatchObject({
-            blockID: 'target-doc',
-            createIfNotExist: true,
-        });
-        expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'target-doc', 'write');
-        expect(vi.mocked(blockApi.appendBlock)).not.toHaveBeenCalled();
-        const insertedBlockID = vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0].id;
-        expect(insertedBlockID).toMatch(/^\d{14}-[a-z0-9]{7}$/);
-        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0]).toMatchObject({
-            action: 'insert',
-            id: insertedBlockID,
-            parentID: 'target-doc',
-        });
-        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0].data).toContain(`data-av-id="${renderPayload.id}"`);
-        expect(JSON.parse(result.content[0].text)).toMatchObject({
-            avID: renderPayload.id,
-            id: renderPayload.id,
-            generatedAvID: true,
-            materialized: true,
-            blockID: insertedBlockID,
-            parentID: 'target-doc',
-            databaseBlockRegistrationVerified: true,
-            view: {
-                id: 'view-new',
-                pageSize: 50,
-                columns: [{ name: '主键' }, { name: '单选' }],
-                rows: [],
-                rowCount: 0,
-            },
-        });
-    });
-
-    it('initializes a missing attribute view using blockID as permission context', async () => {
-        const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-        const context = await import('@/tools/internal/context');
-        const transactionApi = await import('@/api/transaction');
-
-        vi.mocked(avApi.getAttributeView).mockRejectedValue(new Error('attribute view "av-missing" not found'));
-        vi.mocked(avApi.renderAttributeView).mockResolvedValue({
-            id: 'av-missing',
-            viewID: 'view-new',
-            viewType: 'table',
-            view: {
-                id: 'view-new',
-                pageSize: 50,
-                columns: [],
-                rows: [],
-                rowCount: 0,
-            },
-        });
-        vi.mocked(avApi.getMirrorDatabaseBlocks).mockImplementation(async () => {
-            const blockID = vi.mocked(transactionApi.performTransactions).mock.calls[0]?.[1]?.[0]?.doOperations?.[0]?.id;
-            return { refDefs: typeof blockID === 'string' ? [{ refID: blockID }] : [] };
-        });
-        vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-            id: 'av-block-new',
-            dom: '<div data-type="NodeAttributeView" data-av-id="av-missing" class="av"></div>',
-        });
-
-        const result = await callAvTool(client, {
-            action: 'render',
-            avID: 'av-missing',
-            blockID: 'target-doc',
-            createIfNotExist: true,
-        }, enabledActions('render'), permMgr);
-
-        expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'target-doc', 'write');
-        expect(vi.mocked(avApi.renderAttributeView)).toHaveBeenCalled();
-        const insertedBlockID = vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations[0].id;
-        expect(JSON.parse(result.content[0].text)).toMatchObject({
-            avID: 'av-missing',
-            id: 'av-missing',
-            viewID: 'view-new',
-            viewType: 'table',
-            generatedAvID: false,
-            materialized: true,
-            blockID: insertedBlockID,
-            parentID: 'target-doc',
-            databaseBlockRegistrationVerified: true,
-        });
-    });
-
-    it('returns AV creation info when the materialized block exists but mirror registration is not visible yet', async () => {
-        const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-
-        vi.useFakeTimers();
-        try {
-            vi.mocked(avApi.getAttributeView).mockRejectedValue(new Error('attribute view "av-stuck" not found'));
-            vi.mocked(avApi.renderAttributeView).mockResolvedValue({
-                id: 'av-stuck',
-                viewID: 'view-new',
-                viewType: 'table',
-                view: {
-                    id: 'view-new',
-                    pageSize: 50,
-                    columns: [],
-                    rows: [],
-                    rowCount: 0,
-                },
-            });
-            vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [] });
-            vi.mocked(blockApi.getBlockDOM).mockResolvedValue({
-                id: 'av-block-new',
-                dom: '<div data-type="NodeAttributeView" data-av-id="av-stuck" class="av"></div>',
-            });
-
-            const pending = callAvTool(client, {
-                action: 'render',
-                avID: 'av-stuck',
-                blockID: 'target-doc',
-                createIfNotExist: true,
-            }, enabledActions('render'), permMgr);
-
-            await vi.advanceTimersByTimeAsync(300 * 6);
-            const result = await pending;
-
-            expect(result.isError).toBeFalsy();
-            expect(JSON.parse(result.content[0].text)).toMatchObject({
-                avID: 'av-stuck',
-                id: 'av-stuck',
-                materialized: true,
-                blockID: expect.stringMatching(/^\d{14}-[a-z0-9]{7}$/),
-                parentID: 'target-doc',
-                databaseBlockRegistrationVerified: false,
-                warning: expect.stringMatching(/^Created attribute view "av-stuck" and materialized database block "\d{14}-[a-z0-9]{7}", but MCP could not verify mirror registration before the timeout\./),
-            });
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('returns permission denied when new AV creation blockID is unreadable', async () => {
-        const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-        const context = await import('@/tools/internal/context');
-        const deniedResult: ToolResult = {
-            isError: true,
-            content: [{
-                type: 'text',
-                text: JSON.stringify({
-                    error: {
-                        type: 'permission_denied',
-                        notebook: 'blocked',
-                    },
-                }),
-            }],
-        };
-
-        vi.mocked(avApi.getAttributeView).mockResolvedValue({
-            av: {
-                id: 'av-new',
-                keyValues: [],
-            },
-        });
-        vi.mocked(context.ensurePermissionForDocumentId).mockResolvedValue({
-            context: { documentId: 'doc-blocked', notebook: 'blocked', path: '/doc-blocked.sy' },
-            denied: deniedResult,
-        } as { context: { documentId: string; notebook: string; path: string }; denied: ToolResult | null });
-
-        const result = await callAvTool(client, {
-            action: 'render',
-            avID: 'av-new',
-            blockID: 'blocked-doc',
-            createIfNotExist: true,
-        }, enabledActions('render'), permMgr);
-
-        expect(result).toBe(deniedResult);
-        expect(vi.mocked(context.ensurePermissionForDocumentId)).toHaveBeenCalledWith(client, permMgr, 'blocked-doc', 'write');
-        expect(vi.mocked(avApi.renderAttributeView)).not.toHaveBeenCalled();
-        expect(vi.mocked(blockApi.appendBlock)).not.toHaveBeenCalled();
-    });
-
-    it('requires blockID when createIfNotExist cannot resolve an AV permission scope', async () => {
-        const avApi = await import('@/api/av');
-
-        vi.mocked(avApi.getAttributeView).mockResolvedValue({
-            av: {
-                id: 'av-new',
-                keyValues: [],
-            },
-        });
-
-        const result = await callAvTool(client, {
-            action: 'render',
-            avID: 'av-new',
-            createIfNotExist: true,
-        }, enabledActions('render'), permMgr);
-
-        expect(JSON.parse(result.content[0].text)).toMatchObject({
-            error: {
-                type: 'internal_error',
-                tool: 'av',
-                action: 'render',
-                message: 'Unable to create or render attribute view "av-new" because createIfNotExist=true requires blockID to resolve notebook permission scope.',
+                action: 'query',
             },
         });
         expect(vi.mocked(avApi.renderAttributeView)).not.toHaveBeenCalled();
@@ -4423,13 +4732,13 @@ describe('av tool', () => {
         const avApi = await import('@/api/av');
         vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: 'av-1', keyValues: [{ key: { id: 'k1', name: 'Title', type: 'block' }, values: [{ block: { id: 'block-1' }, blockID: 'row-1' }] }] } });
         const result = await callAvTool(client, {
-            action: 'get_attribute_view_keys',
+            action: 'get', scope: 'columns',
             avID: 'av-1',
-        }, enabledActions('get_attribute_view_keys'), permMgr);
+        }, enabledActions('get'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
             avID: 'av-1',
-            keys: [{ id: 'k1', name: 'Title', type: 'block' }],
+            columns: [{ id: 'k1', name: 'Title', type: 'block' }],
         });
     });
 
@@ -4447,51 +4756,29 @@ describe('av tool', () => {
         });
 
         const result = await callAvTool(client, {
-            action: 'get_attribute_view_keys',
+            action: 'get', scope: 'columns',
             avID: 'av-1',
-        }, enabledActions('get_attribute_view_keys'), permMgr);
+        }, enabledActions('get'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
             avID: 'av-1',
-            keys: [
+            columns: [
                 { id: 'k1', name: '主键', type: 'block' },
                 { id: 'k2', name: '状态', type: 'select' },
             ],
         });
     });
 
-    it('returns attribute view filters and sorts', async () => {
-        const avApi = await import('@/api/av');
-        const result = await callAvTool(client, {
-            action: 'get_attribute_view_filter_sort',
-            avID: 'av-1',
-            blockID: 'block-av-1',
-        }, enabledActions('get_attribute_view_filter_sort'), permMgr);
-
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            avID: 'av-1',
-            blockID: 'block-av-1',
-            filters: [{ field: 'status' }],
-            sorts: [{ field: 'updated' }],
-        });
-        expect(vi.mocked(avApi.getAttributeViewFilterSort)).toHaveBeenCalledWith(client, {
-            id: 'av-1',
-            blockID: 'block-av-1',
-        });
+    it('reads carrier-selected configuration and reports its actual viewID', async () => {
+        const result = await callAvTool(client, { action: 'get', scope: 'view', avID: 'av-1', blockID: 'db-block-1' }, enabledActions('get'), permMgr);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({ avID: 'av-1', blockID: 'db-block-1', viewID: 'view-1', selectionSource: 'carrier', view: { filters: [], sorts: [] } });
     });
 
-    it('passes an empty blockID for attribute view filters and sorts when omitted', async () => {
+    it('reads default view configuration without a carrier and never calls the old narrow endpoint', async () => {
         const avApi = await import('@/api/av');
-        const result = await callAvTool(client, {
-            action: 'get_attribute_view_filter_sort',
-            avID: 'av-1',
-        }, enabledActions('get_attribute_view_filter_sort'), permMgr);
-
-        expect(result.isError).toBeUndefined();
-        expect(vi.mocked(avApi.getAttributeViewFilterSort)).toHaveBeenCalledWith(client, {
-            id: 'av-1',
-            blockID: '',
-        });
+        const result = await callAvTool(client, { action: 'get', scope: 'view', avID: 'av-1' }, enabledActions('get'), permMgr);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({ viewID: 'view-1', selectionSource: 'kernel_default' });
+        expect(avApi.getAttributeViewFilterSort).not.toHaveBeenCalled();
     });
 
     it('adds a named gallery view through one native transaction without render', async () => {
@@ -4519,6 +4806,36 @@ describe('av tool', () => {
         });
     });
 
+    it('lists verified readable carrier blocks in get and query databaseContext', async () => {
+        const avApi = await import('@/api/av');
+        // The parent document is registered as a mirror too; only the NodeAttributeView carrier counts.
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'doc-parent' }, { refID: 'db-block-1' }] });
+        const got = JSON.parse((await callAvTool(client, { action: 'get', avID: 'av-1' }, enabledActions('get'), permMgr)).content[0].text);
+        expect(got.databaseContext.carrierBlockIDs).toEqual(['db-block-1']);
+        const queried = JSON.parse((await callAvTool(client, { action: 'query', avID: 'av-1' }, enabledActions('query'), permMgr)).content[0].text);
+        expect(queried.databaseContext.carrierBlockIDs).toEqual(['db-block-1']);
+    });
+
+    it('fills add_view/update_view blockID only when the AV has exactly one carrier', async () => {
+        const avApi = await import('@/api/av');
+        const blockApi = await import('@/api/block');
+        const { fillImplicitAvViewCarrier } = await import('@/tools/av/carrier');
+        const args = { action: 'add_view', avID: '20260101120000-avabcde', viewID: 'v2', layout: 'table', name: 'V2' };
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: args.avID, keyValues: [], views: [] } });
+        vi.mocked(blockApi.getBlockDOM).mockImplementation(async (_clientArg, id) => ({
+            id, dom: String(id).startsWith('db-block') ? `<div data-node-id="${id}" data-type="NodeAttributeView" data-av-id="${args.avID}"></div>` : '<div></div>',
+        }));
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'doc-parent' }, { refID: 'db-block-1' }] });
+        expect(await fillImplicitAvViewCarrier(client, args)).toEqual({ ...args, blockID: 'db-block-1' });
+        expect(await fillImplicitAvViewCarrier(client, { ...args, blockID: 'db-block-x' })).toEqual({ ...args, blockID: 'db-block-x' });
+        vi.mocked(avApi.getMirrorDatabaseBlocks).mockResolvedValue({ refDefs: [{ refID: 'db-block-1' }, { refID: 'db-block-2' }] });
+        expect(await fillImplicitAvViewCarrier(client, args)).toEqual(args);
+
+        const result = await callAvTool(client, args, enabledActions('add_view'), permMgr);
+        expect(result.isError).toBe(true);
+        expect(JSON.parse(result.content[0].text).error).toMatchObject({ type: 'validation_error', carrierBlockIDs: ['db-block-1', 'db-block-2'] });
+    });
+
     it('refuses kanban creation that would synthesize a schema field in existing views', async () => {
         const avApi = await import('@/api/av');
         const transactionApi = await import('@/api/transaction');
@@ -4534,47 +4851,42 @@ describe('av tool', () => {
         }, enabledActions('add_view'), permMgr);
 
         expect(result.isError).toBe(true);
-        expect(JSON.parse(result.content[0].text)).toMatchObject({ error: { message: expect.stringContaining('requires an existing select column') } });
+        expect(JSON.parse(result.content[0].text)).toMatchObject({ error: { type: 'validation_error', message: expect.stringContaining('requires an existing single-select') } });
         expect(vi.mocked(transactionApi.performTransactions)).not.toHaveBeenCalled();
     });
 
-    it('replaces filters through the public endpoint and rejects a stale carrier view', async () => {
+    it.each(['select', 'mSelect'])('skips an already applied %s filter when the request omits its native empty color', async (type) => {
         const avApi = await import('@/api/av');
-        const blockApi = await import('@/api/block');
-        const filter = { column: 'key-status', operator: '=', value: { type: 'select', mSelect: [{ content: '进行中' }] } };
+        const transactionApi = await import('@/api/transaction');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: {
+            id: 'av-1', keyValues: [{ key: { id: 'key-status', type }, values: [] }],
+            views: [{ id: 'view-1', type: 'table', table: { columns: [{ id: 'key-status' }] },
+                filters: [{ column: '', operator: '', value: null, combination: 'and', filters: [{ column: 'key-status', operator: '=', value: { type, mSelect: [{ content: '待办', color: '' }] } }] }],
+            }],
+        } });
+
         const result = await callAvTool(client, {
-            action: 'set_filters', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', filters: [filter],
-        }, enabledActions('set_filters'), permMgr);
+            action: 'update_view', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1',
+            filters: [{ column: 'key-status', operator: '=', value: { type, mSelect: [{ content: '待办' }] } }],
+        }, enabledActions('update_view'), permMgr);
 
-        expect(vi.mocked(avApi.setAttributeViewFilters)).toHaveBeenCalledWith(client, {
-            avID: 'av-1', blockID: 'db-block-explicit', data: [filter],
-        });
-        expect(vi.mocked(avApi.renderAttributeView)).not.toHaveBeenCalled();
-
-        vi.mocked(blockApi.getBlockAttrs).mockResolvedValue({ 'custom-sy-av-view': 'other-view' });
-        const stale = await callAvTool(client, {
-            action: 'set_filters', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', filters: [],
-        }, enabledActions('set_filters'), permMgr);
-        expect(stale.isError).toBe(true);
-        expect(vi.mocked(avApi.setAttributeViewFilters)).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({ changed: false, skipped: true, reason: 'already_applied' });
+        expect(transactionApi.performTransactions).not.toHaveBeenCalled();
     });
 
-    it('replaces complete sort and group configuration on the verified carrier view', async () => {
-        const avApi = await import('@/api/av');
-        await callAvTool(client, {
-            action: 'set_sorts', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1',
-            sorts: [{ column: 'key-status', order: 'DESC' }],
-        }, enabledActions('set_sorts'), permMgr);
-        await callAvTool(client, {
-            action: 'set_group', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1',
-            group: { field: 'key-status', method: 0, order: 3, hideEmpty: true },
-        }, enabledActions('set_group'), permMgr);
-        expect(vi.mocked(avApi.setAttributeViewSorts)).toHaveBeenCalledWith(client, {
-            avID: 'av-1', blockID: 'db-block-explicit', data: [{ column: 'key-status', order: 'DESC' }],
-        });
-        expect(vi.mocked(avApi.setAttributeViewGroup)).toHaveBeenCalledWith(client, {
-            avID: 'av-1', blockID: 'db-block-explicit', group: { field: 'key-status', method: 0, order: 3, hideEmpty: true },
-        });
+    it('combines filter, sort and group updates in one transaction and rejects a stale carrier', async () => {
+        const transactionApi = await import('@/api/transaction');
+        const blockApi = await import('@/api/block');
+        const args = { action: 'update_view', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1',
+            filters: [{ column: 'key-status', operator: '=', value: { type: 'select', mSelect: [{ content: '进行中' }] } }],
+            sorts: [{ column: 'key-status', order: 'DESC' }], group: { field: 'key-status', method: 0, order: 3, hideEmpty: true } };
+        const result = await callAvTool(client, args, enabledActions('update_view'), permMgr);
+        expect(result.isError).toBeUndefined();
+        expect(transactionApi.performTransactions).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations.map(op => op.action)).toEqual(['setAttrViewFilters', 'setAttrViewSorts', 'setAttrViewGroup']);
+        vi.mocked(blockApi.getBlockAttrs).mockResolvedValue({ 'custom-sy-av-view': 'other-view' });
+        expect((await callAvTool(client, args, enabledActions('update_view'), permMgr)).isError).toBe(true);
+        expect(transactionApi.performTransactions).toHaveBeenCalledTimes(1);
     });
 
     it('updates gallery visibility and requires a complete field order', async () => {
@@ -4587,21 +4899,21 @@ describe('av tool', () => {
             },
         });
         await callAvTool(client, {
-            action: 'set_column_visibility', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', keyID: 'key-status', hidden: true,
-        }, enabledActions('set_column_visibility'), permMgr);
+            action: 'update_view', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', columnVisibility: [{ columnID: 'key-status', hidden: true }],
+        }, enabledActions('update_view'), permMgr);
         expect(vi.mocked(transactionApi.performTransactions)).toHaveBeenCalledWith(client, [{
             doOperations: [{ action: 'setAttrViewColHidden', avID: 'av-1', blockID: 'db-block-explicit', id: 'key-status', data: true }], undoOperations: [],
         }]);
 
         const partial = await callAvTool(client, {
-            action: 'set_column_order', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', keyIDs: ['key-status'],
-        }, enabledActions('set_column_order'), permMgr);
+            action: 'update_view', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', columnOrder: ['key-status'],
+        }, enabledActions('update_view'), permMgr);
         expect(partial.isError).toBe(true);
         expect(vi.mocked(transactionApi.performTransactions)).toHaveBeenCalledTimes(1);
 
         await callAvTool(client, {
-            action: 'set_column_order', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', keyIDs: ['key-status', 'key-title'],
-        }, enabledActions('set_column_order'), permMgr);
+            action: 'update_view', avID: 'av-1', blockID: 'db-block-explicit', viewID: 'view-1', columnOrder: ['key-status', 'key-title'],
+        }, enabledActions('update_view'), permMgr);
         expect(vi.mocked(transactionApi.performTransactions)).toHaveBeenLastCalledWith(client, [{
             doOperations: [
                 { action: 'sortAttrViewCol', avID: 'av-1', blockID: 'db-block-explicit', id: 'key-status', previousID: '' },
@@ -4624,19 +4936,19 @@ describe('av tool', () => {
             refDefs: [{ refID: 'missing-block' }, { refID: 'good-block' }],
         });
         vi.mocked(context.ensurePermissionForDocumentId)
-            .mockRejectedValueOnce(new Error('SiYuan API error: -1 - 未找到 ID 为 [missing-block] 的内容块'))
+            .mockRejectedValueOnce(requestError('SiYuan API error: -1 - 未找到 ID 为 [missing-block] 的内容块'))
             .mockResolvedValueOnce({
                 context: { documentId: 'doc-good', notebook: 'nb-1', path: '/doc-good.sy' },
                 denied: null,
             } as { context: { documentId: string; notebook: string; path: string }; denied: ToolResult | null });
 
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-stale',
         }, enabledActions('get'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            id: 'av-stale',
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            avID: 'av-stale',
             av: {
                 id: 'av-stale',
                 keyValues: [{ key: { type: 'block' }, values: [] }],
@@ -4658,19 +4970,19 @@ describe('av tool', () => {
             refDefs: [{ refID: 'good-block' }],
         });
         vi.mocked(context.ensurePermissionForDocumentId)
-            .mockRejectedValueOnce(new Error('SiYuan API error: -1 - 未找到 ID 为 [missing-row-block] 的内容块'))
+            .mockRejectedValueOnce(requestError('SiYuan API error: -1 - 未找到 ID 为 [missing-row-block] 的内容块'))
             .mockResolvedValueOnce({
                 context: { documentId: 'doc-good', notebook: 'nb-1', path: '/doc-good.sy' },
                 denied: null,
             } as { context: { documentId: string; notebook: string; path: string }; denied: ToolResult | null });
 
         const result = await callAvTool(client, {
-            action: 'get',
+            action: 'get', scope: 'raw',
             avID: 'av-row-stale',
         }, enabledActions('get'), permMgr);
 
-        expect(JSON.parse(result.content[0].text)).toEqual({
-            id: 'av-row-stale',
+        expect(JSON.parse(result.content[0].text)).toMatchObject({
+            avID: 'av-row-stale',
             av: {
                 id: 'av-row-stale',
                 keyValues: [{ key: { type: 'block' }, values: [{ id: 'value-stale', blockID: 'row-stale', block: { id: 'missing-row-block' } }] }],
@@ -4680,4 +4992,67 @@ describe('av tool', () => {
             ],
         });
     });
+    it('keeps default structure bounded when the database contains many rows', async () => {
+        const avApi = await import('@/api/av');
+        const raw = { id: 'av-1', name: 'Large', keyValues: [{ key: { id: 'title', type: 'block' }, values: Array.from({ length: 10000 }, (_, n) => ({ blockID: `row-${n}`, block: { id: 'block-1', content: 'private-row-value' } })) }], views: [{ id: 'view-1', type: 'table', table: { columns: [{ id: 'title' }] } }] };
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: raw });
+        const result = await callAvTool(client, { action: 'get', avID: 'av-1' }, enabledActions('get'), permMgr);
+        const data = JSON.parse(result.content[0].text);
+        expect(data.columns).toMatchObject([{ columnID: 'title' }]);
+        expect(data.resolvedRows).toBeUndefined();
+        expect(data.av).toBeUndefined();
+        expect(result.content[0].text.length).toBeLessThan(2000);
+        expect(result.content[0].text).not.toContain('private-row-value');
+        const full = await callAvTool(client, { action: 'get', scope: 'raw', avID: 'av-1' }, enabledActions('get'), permMgr);
+        expect(JSON.parse(full.content[0].text).av).toEqual(raw);
+    });
+
+    it('selects explicit view B for reads without switching a carrier on A, then rejects updating B', async () => {
+        const avApi = await import('@/api/av');
+        const blockApi = await import('@/api/block');
+        const transactionApi = await import('@/api/transaction');
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: 'av-1', keyValues: [], views: [
+            { id: 'view-1', name: 'A', type: 'table', filters: [], table: { columns: [] } },
+            { id: 'view-2', name: 'B', type: 'table', filters: [{ column: 'title' }], table: { columns: [] } },
+        ] } });
+        vi.mocked(blockApi.getBlockAttrs).mockImplementation(async (_c, id) => ({ 'custom-sy-av-view': id === 'db-block-2' ? 'view-2' : 'view-1' }));
+        for (const [blockID, viewID] of [['db-block-1', 'view-1'], ['db-block-2', 'view-2']]) {
+            const result = await callAvTool(client, { action: 'get', scope: 'view', avID: 'av-1', blockID }, enabledActions('get'), permMgr);
+            expect(JSON.parse(result.content[0].text)).toMatchObject({ viewID, selectionSource: 'carrier' });
+        }
+        const read = await callAvTool(client, { action: 'get', scope: 'view', avID: 'av-1', blockID: 'db-block-1', viewID: 'view-2' }, enabledActions('get'), permMgr);
+        expect(JSON.parse(read.content[0].text)).toMatchObject({ viewID: 'view-2', selectionSource: 'explicit', view: { name: 'B' } });
+        expect((await callAvTool(client, { action: 'update_view', avID: 'av-1', blockID: 'db-block-1', viewID: 'view-2', filters: [] }, enabledActions('update_view'), permMgr)).isError).toBe(true);
+        expect(transactionApi.performTransactions).not.toHaveBeenCalled();
+        expect(avApi.renderAttributeView).not.toHaveBeenCalled();
+    });
+
+    it.each(['table', 'gallery', 'kanban'])('supports all five settings on %s using its own field set', async type => {
+        const avApi = await import('@/api/av');
+        const transactionApi = await import('@/api/transaction');
+        const fields = [{ id: 'title', hidden: false }, { id: 'status', hidden: true }];
+        vi.mocked(avApi.getAttributeView).mockResolvedValue({ av: { id: 'av-1', keyValues: ['title', 'status', 'not-in-view'].map(id => ({ key: { id, type: 'select' }, values: [] })), views: [{ id: 'view-1', type, [type]: { [type === 'table' ? 'columns' : 'fields']: fields } }] } });
+        const args = { action: 'update_view', avID: 'av-1', blockID: 'db-block-1', viewID: 'view-1', filters: [], sorts: [{ column: 'title', order: 'ASC' }], group: { field: '' }, columnVisibility: [{ columnID: 'title', hidden: true }], columnOrder: ['status', 'title'] };
+        const result = await callAvTool(client, args, enabledActions('update_view'), permMgr);
+        expect(result.isError).toBeUndefined();
+        expect(transactionApi.performTransactions).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(transactionApi.performTransactions).mock.calls[0][1][0].doOperations).toHaveLength(6);
+        expect((await callAvTool(client, { ...args, columnOrder: ['title', 'status', 'not-in-view'] }, enabledActions('update_view'), permMgr)).isError).toBe(true);
+        expect(transactionApi.performTransactions).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns no_change without a transaction for semantically unchanged settings', async () => {
+        const transactionApi = await import('@/api/transaction');
+        const result = await callAvTool(client, { action: 'update_view', avID: 'av-1', blockID: 'db-block-1', viewID: 'view-1', filters: [], sorts: [], group: { field: '' }, columnVisibility: [] }, enabledActions('update_view'), permMgr);
+        expect(JSON.parse(result.content[0].text)).toMatchObject({ changed: false });
+        expect(transactionApi.performTransactions).not.toHaveBeenCalled();
+    });
+
+    it.each([{}, { columnVisibility: [] }, { filters: null }, { unexpected: [] }, { columnVisibility: [{ columnID: 'key-title', hidden: true }, { columnID: 'key-title', hidden: false }] }, { columnOrder: ['key-title', 'key-title'] }])('rejects invalid view configuration before any API call: %j', async patch => {
+        const avApi = await import('@/api/av');
+        const result = await callAvTool(client, { action: 'update_view', avID: 'av-1', blockID: 'db-block-1', viewID: 'view-1', ...patch }, enabledActions('update_view'), permMgr);
+        expect(result.isError).toBe(true);
+        expect(avApi.getAttributeView).not.toHaveBeenCalled();
+    });
+
 });

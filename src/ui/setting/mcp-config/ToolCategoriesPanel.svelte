@@ -21,7 +21,7 @@
         type TimelineAction,
         type ToolCategory,
         type ToolConfig,
-    } from "../tool-config";
+    } from "@/core/config";
     import { CATEGORY_TAB_DEFS, ICON_SVGS } from "../mcp-config-tabs";
     import type { UiOfficialMcpDiscovery } from "../official-plugin-tools";
 
@@ -108,6 +108,7 @@
                 { key: "list_tree", title: "List Document Tree", description: "List the nested document tree under a notebook path." },
                 { key: "search_docs", title: "Search Documents", description: "Search documents by title keyword." },
                 { key: "get_doc", title: "Get Document Content", description: "Get document content and metadata by document ID." },
+                { key: "export_single_html", title: "Export Single HTML", description: "Save an offline HTML document with embedded local resources." },
                 { key: "get_outline", title: "Get Document Outline", description: "Get the native heading tree without reading the document body." },
                 { key: "create_daily_note", title: "Create Daily Note", description: "Create or return today's daily note for a notebook." },
                 { key: "duplicate", title: "Duplicate Document", description: "Duplicate a document by ID." },
@@ -150,10 +151,10 @@
             groupKey: "Databases",
             iconSvg: ICON_SVGS.database,
             actions: [
-                { key: "get", title: "Get Database", description: "Get the full attribute view payload by AV ID." },
-                { key: "render", title: "Render Database View", description: "Render database rows with optional view, pagination, and query context." },
-                { key: "get_attribute_view_keys", title: "Get Database Keys", description: "Get keys or columns for a database." },
-                { key: "get_attribute_view_filter_sort", title: "Get Database Filter Sort", description: "Get filters and sorts for a database block view." },
+                { key: "get", title: "Get Database Structure", description: "Read structure, columns, view configuration, or raw AV." },
+                { key: "query", title: "Query Database Rows", description: "Read paginated rows or primary keys." },
+                { key: "create", title: "Create Database", description: "Create a database and carrier under a parent." },
+                { key: "update_view", title: "Update View", description: "Update configuration on one exact carrier-selected view." },
                 { key: "search", title: "Search Databases", description: "Search attribute views by keyword." },
                 { key: "add_rows", title: "Add Rows", description: "Add existing blocks as rows in a database." },
                 { key: "remove_rows", title: "Remove Rows", description: "Remove bound rows from a database." },
@@ -161,7 +162,6 @@
                 { key: "remove_column", title: "Remove Column", description: "Remove a column from a database." },
                 { key: "set_cells", title: "Set Cells", description: "Update one or more cells with typed value payloads." },
                 { key: "duplicate", title: "Duplicate Database Block", description: "Duplicate an existing database block." },
-                { key: "get_primary_key_values", title: "Get Primary Key Values", description: "Get database primary key rows with optional filtering." },
             ],
         },
         {
@@ -224,7 +224,7 @@
             category: "timeline",
             icon: "🕓",
             groupKey: "Timeline",
-            iconSvg: ICON_SVGS.compass,
+            iconSvg: ICON_SVGS.history,
             actions: [
                 { key: "list_nodes", title: "List Nodes", description: "List global or document timeline nodes." },
                 { key: "create_node", title: "Create Node", description: "Create a named global or document timeline node." },
@@ -279,7 +279,7 @@
             category: "extension",
             icon: "🧩",
             groupKey: "Extension Tools",
-            iconSvg: ICON_SVGS.layers,
+            iconSvg: ICON_SVGS.puzzle,
             actions: [
                 { key: "list", title: "List Official Tools", description: "Inspect or refresh plugin and native tools from the official SiYuan MCP endpoint." },
                 { key: "validate_package", title: "Validate Explicit Package", description: "Statically validate caller-supplied plugin, theme, or widget metadata and text files without reading any local package path or changing SiYuan." },
@@ -658,6 +658,7 @@
     }
 
     .tool-settings-group__header {
+        box-sizing: border-box;
         width: 100%;
         display: flex;
         align-items: center;

@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import type { ParsedArgs } from '@/cli/args';
-import { SiYuanClient } from '@/api/client';
+import { HttpSiYuanClient } from '@/api/client';
 import { runHelp, runList } from '@/cli/list-help';
 import * as pluginCheck from '@/cli/plugin-check';
 import { buildDefaultToolConfig } from '@/core/config';
-import { TOOL_REGISTRY } from '@/core/tool-registry';
+import { TOOL_REGISTRY } from '@/mcp/tool-registry';
+import { DocumentEnsureLinkTargetsSchema } from '@/tools/document/schemas';
 
 function captureStdIO() {
     let stdout = '';
@@ -42,9 +43,9 @@ describe('cli/list-help', () => {
         Object.defineProperty(process.stdout, 'isTTY', { configurable: true, value: false });
         Object.defineProperty(process.stderr, 'isTTY', { configurable: true, value: false });
         vi.spyOn(pluginCheck, 'ensureRequiredPluginInstalled').mockResolvedValue(undefined);
-        vi.spyOn(SiYuanClient.prototype, 'readFile').mockResolvedValue('');
+        vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue('');
         // Extension discovery must not probe the user's running kernel or reuse its CLI profile token.
-        vi.spyOn(SiYuanClient.prototype, 'requestRead').mockRejectedValue(new Error('Live API access is disabled in CLI help unit tests'));
+        vi.spyOn(HttpSiYuanClient.prototype, 'requestRead').mockRejectedValue(new Error('Live API access is disabled in CLI help unit tests'));
         delete process.env.SIYUAN_API_URL;
         delete process.env.SIYUAN_TOKEN;
     });
@@ -55,6 +56,32 @@ describe('cli/list-help', () => {
         delete process.env.SIYUAN_TOKEN;
         if (stdoutTTY) Object.defineProperty(process.stdout, 'isTTY', stdoutTTY);
         if (stderrTTY) Object.defineProperty(process.stderr, 'isTTY', stderrTTY);
+    });
+
+    it('uses valid shared link-target examples in CLI action help', async () => {
+        const io = captureStdIO();
+        try {
+            const code = await runHelp({
+                command: 'help', tool: 'document', action: 'ensure_link_targets',
+                rest: [], json: true, debug: false,
+            } as ParsedArgs);
+            expect(code, io.stderr || io.stdout).toBe(0);
+            const output = JSON.parse(io.stdout);
+            expect(output.example).toEqual(output.examples[0].mcp);
+            const modes = output.examples.map(({ mcp }: { mcp: string }) => {
+                const mode = mcp.match(/--mode (\w+)/)![1];
+                const targets = JSON.parse(mcp.match(/--targets-json '([^']+)'/)![1]);
+                expect(DocumentEnsureLinkTargetsSchema.safeParse({
+                    action: 'ensure_link_targets', notebook: 'notebook-id', parentId: 'parent-id', mode, targets,
+                }).success).toBe(true);
+                expect(mcp).toContain('--parent-id 20240318112233-abc1234');
+                return mode;
+            });
+            expect(modes).toEqual(['resolve', 'reuse', 'create']);
+            expect(output.example).toContain('--mode resolve');
+        } finally {
+            io.restore();
+        }
     });
 
     it('renders a grouped tool overview', async () => {
@@ -115,7 +142,7 @@ describe('cli/list-help', () => {
         const config = buildDefaultToolConfig();
         config.document.enabled = false;
         config.mascot.actions.buy = false;
-        vi.spyOn(SiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
+        vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
 
         const overviewCode = await runList({
             command: 'list',
@@ -143,7 +170,7 @@ describe('cli/list-help', () => {
         const io = captureStdIO();
         const config = buildDefaultToolConfig();
         config.document.enabled = false;
-        vi.spyOn(SiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
+        vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
 
         const code = await runList({
             command: 'list',
@@ -192,11 +219,55 @@ describe('cli/list-help', () => {
         io.restore();
     });
 
+    describe('one-step help (CLI only, shown only when enabled)', () => {
+        const help = async (tool: string | undefined, action: string | undefined, oneStep: 'off' | 'low_risk') => {
+            const config = buildDefaultToolConfig();
+            config.writeSafety.oneStep = oneStep;
+            vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
+            const io = captureStdIO();
+            try {
+                const code = await runHelp({ command: 'help', tool, action, rest: [], json: false, debug: false } as ParsedArgs);
+                return { code, stdout: io.stdout };
+            } finally {
+                io.restore();
+            }
+        };
+
+        it('summarizes tiers for bare help, a tool, and an action', async () => {
+            const bare = await help(undefined, undefined, 'low_risk');
+            expect(bare.code).toBe(0);
+            expect(bare.stdout).toContain('One-step writes (enabled)');
+            expect(bare.stdout).toMatch(/One step \(no --validate-only needed\): .*document create/);
+            expect(bare.stdout).toMatch(/only with --if-match from a fresh read: .*block update/);
+            expect(bare.stdout).toContain('Reads that print If Match (it covers only the exact id/path read): block get-kramdown --id');
+            expect(bare.stdout).toContain('not that it is the right block');
+
+            const tool = await help('block', undefined, 'low_risk');
+            expect(tool.stdout).toContain('One step (no --validate-only needed): insert, prepend, append, set-attrs');
+            expect(tool.stdout).toContain('One step only with --if-match from a fresh read: update, replace');
+            expect(tool.stdout).toMatch(/Always two steps: .*move/);
+            expect(tool.stdout).toContain('document get-doc --id');
+
+            const update = await help('block', 'update', 'low_risk');
+            expect(update.stdout).toContain('If Match (from a read of this exact target id/path) is printed by: siyuan-sisyphus block get-kramdown --id');
+            const remove = await help('document', 'rename', 'low_risk');
+            expect(remove.stdout).toContain('One-step write');
+            const tier3 = await help('block', 'move', 'low_risk');
+            expect(tier3.stdout).toContain('always uses the two steps');
+        });
+
+        it('adds nothing while one-step is off', async () => {
+            expect((await help(undefined, undefined, 'off')).code).toBe(2);
+            expect((await help('block', undefined, 'off')).stdout).not.toContain('One-step');
+            expect((await help('block', 'move', 'off')).stdout).not.toContain('One-step');
+        });
+    });
+
     it('does not show help for a tool disabled by the plugin UI config', async () => {
         const io = captureStdIO();
         const config = buildDefaultToolConfig();
         config.notebook.enabled = false;
-        vi.spyOn(SiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
+        vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
         const callToolSpy = vi.spyOn(TOOL_REGISTRY.notebook, 'callTool');
 
         const code = await runHelp({
@@ -209,7 +280,7 @@ describe('cli/list-help', () => {
 
         expect(code).toBe(1);
         expect(callToolSpy).not.toHaveBeenCalled();
-        expect(io.stdout).toContain('Tool "notebook" is disabled.');
+        expect(io.stderr).toContain('[tool_disabled] Tool "notebook" is disabled.');
         io.restore();
     });
 
@@ -217,7 +288,7 @@ describe('cli/list-help', () => {
         const io = captureStdIO();
         const config = buildDefaultToolConfig();
         config.mascot.actions.buy = false;
-        vi.spyOn(SiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
+        vi.spyOn(HttpSiYuanClient.prototype, 'readFile').mockResolvedValue(JSON.stringify(config));
 
         const code = await runHelp({
             command: 'help',

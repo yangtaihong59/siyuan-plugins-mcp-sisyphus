@@ -3,12 +3,9 @@ import { existsSync } from 'node:fs';
 import { loadWriteCoordinatorSettings, type CliWriteCoordinatorSettings } from '../core/write-coordinator-settings';
 export { deriveKernelEndpointUrl, loadWriteCoordinatorSettings, selectWriteCoordinatorSettings } from '../core/write-coordinator-settings';
 export type { CliWriteCoordinatorSettings, CliWriteCoordinatorEndpoint } from '../core/write-coordinator-settings';
-import { SiYuanClient } from '../api/client';
+import { HttpSiYuanClient, type SiYuanClient } from '../api/client';
 import {
-    MCP_TOOLS_CONFIG_API_PATH,
-    buildDefaultToolConfig,
-    normalizeToolConfig,
-    warnLegacyToolConfigOnce,
+    loadToolConfigForExecution,
     type ToolConfig,
 } from '../core/config';
 import { PermissionManager } from '../core/permissions';
@@ -48,12 +45,12 @@ export async function loadCliRuntimeState(
     const apiUrl = await retargetLoopbackProfile(cli, resolved.apiUrl, resolved.token, resolved.profileName);
     applyConfigToEnv({ ...resolved, apiUrl });
 
-    const client = new SiYuanClient({ baseUrl: apiUrl });
+    const client = new HttpSiYuanClient({ baseUrl: apiUrl });
     if (resolved.token) client.setToken(resolved.token);
 
     await ensureRequiredPluginInstalled(client);
 
-    const toolConfig = await loadToolConfigFromAPI(client);
+    const toolConfig = await loadToolConfigForExecution(client);
     const permMgr = new PermissionManager(client);
     if (options.loadPermissions !== false) {
         await permMgr.load();
@@ -131,15 +128,4 @@ async function retargetLoopbackProfile(
     return decision.apiUrl;
 }
 
-async function loadToolConfigFromAPI(client: SiYuanClient): Promise<ToolConfig> {
-    try {
-        const content = await client.readFile(MCP_TOOLS_CONFIG_API_PATH);
-        if (!content) return buildDefaultToolConfig();
 
-        const raw = JSON.parse(content);
-        warnLegacyToolConfigOnce(raw, { source: `SiYuan API file "${MCP_TOOLS_CONFIG_API_PATH}"` });
-        return normalizeToolConfig(raw);
-    } catch {
-        return buildDefaultToolConfig();
-    }
-}

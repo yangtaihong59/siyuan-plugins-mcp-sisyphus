@@ -21,8 +21,10 @@ Related pages:
 ## Safety Rules
 
 - `find_replace` is the mutating exception in this tool and requires explicit confirmation.
-- `query_sql` is read-only and only accepts `SELECT` statements; add `LIMIT` yourself. It preserves every selected column and is available only when every notebook is readable. If any notebook is unreadable, raw SQL is rejected before execution because aggregates, joins, CTEs, and subqueries cannot be safely post-filtered by notebook.
+- `query_sql` is read-only and only accepts `SELECT` statements; add `LIMIT` yourself. It preserves every selected column. When every notebook is readable the SQL runs unchanged (`scope.mode: "full"`). If any notebook is unreadable it runs in restricted mode (`scope.mode: "restricted"`): only `blocks`, `spans`, `attributes`, `assets`, `refs` and `file_annotation_refs` may be read, each reference after `FROM`/`JOIN` is rewritten to a subquery limited to readable notebooks (refs also require a readable definition block), and `sqlite_*`/`pragma_*` objects, schema-qualified names, other tables and CTE names that reuse table names are rejected. Rows that still resolve to an unreadable notebook are dropped as a second line of defence. Before the first restricted query (and again every 30 minutes) the server sends a harmless self-test statement to check that the kernel runs the scoped SQL verbatim; if the check fails, restricted SQL is refused with `restricted_sql_unavailable` instead of running unscoped.
+- `fulltext(methodName="sql")` and numeric `method=2` have no restricted mode: they are rejected while any notebook is unreadable. For document inventories, block/character statistics, title-only candidates, or same-title groups, use [`document.query`](./document.md#permission-scoped-document-queries). It scopes fixed server-generated queries before aggregation, so unreadable notebooks can remain hidden.
 - Search results are filtered by notebook permissions where applicable.
+- `get_backlinks` requires only the target `id` and uses the native global backlink query. Use `scopeRootId` / `refTreeID` to query a specific referencing document; omitted `keyword` is supplied as an empty string for the native request.
 - Full-text search can lag briefly behind recent writes because indexing is eventually consistent.
 - `semantic` requires SiYuan 3.7.0+, an enabled embedding model, and a completed native embedding index. Encrypted notebooks are not included in that index.
 - The plugin's **Embedding Model** settings page can edit the native configuration on SiYuan 3.7.0–3.7.1. Connection testing, index statistics, rebuild, and failed-item retry require SiYuan 3.7.2+.
@@ -80,3 +82,5 @@ Notes for AI callers:
 - `search_assets`
 - `fulltext_asset_content`
 - `list_invalid_refs`
+
+See [Read scope and database guidance](../read-results.md).

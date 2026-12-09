@@ -5,6 +5,7 @@ import { BLOCK_VARIANTS, callBlockTool, listBlockTools } from '@/tools/block';
 import { isMissingBlockError } from '@/tools/internal/errorTranslation';
 import { createMockClient } from '../../helpers/mock-client';
 import { parseResult } from '../../helpers/parse-result';
+import { requestError } from '../../helpers/request-error';
 
 describe('block tool', () => {
     const permMgr = {
@@ -52,20 +53,34 @@ describe('block tool', () => {
     }
 
     it('treats missing block API errors as non-existent blocks', () => {
-        expect(isMissingBlockError(new Error('SiYuan API error: -1 - 未找到 ID 为 [invalid-block-id-12345] 的内容块'))).toBe(true);
+        expect(isMissingBlockError(requestError('SiYuan API error: -1 - 未找到 ID 为 [invalid-block-id-12345] 的内容块'))).toBe(true);
         expect(isMissingBlockError(new Error('some other error'))).toBe(false);
+    });
+
+    it('labels textmark exports with their actual representation', async () => {
+        const client = createMockClient({ request: vi.fn(async (endpoint: string, args: any) => {
+            if (endpoint === '/api/query/sql') return [{ id: 'block-1', root_id: 'doc-1', box: 'nb-1', path: '/doc-1.sy', type: 'p' }];
+            if (endpoint === '/api/block/getBlockKramdowns') {
+                expect(args.mode).toBe('textmark');
+                return { 'block-1': 'content' };
+            }
+            throw new Error(endpoint);
+        }) });
+        const result = await callBlockTool(client, { action: 'batch_kramdown', ids: ['block-1'], mode: 'textmark' },
+            buildDefaultToolConfig().block, { reload: async () => {}, canRead: () => true } as any);
+        expect(parseResult(result).readInfo).toMatchObject({ coverage: 'complete', representation: 'textmark' });
     });
 
     it('exposes merged batch and daily-note actions in the grouped schema', () => {
         const config = buildDefaultToolConfig();
         const [tool] = listBlockTools(config.block);
-        const actionDescription = tool.inputSchema.properties.action.description;
-        expect(actionDescription).toContain('insert');
-        expect(actionDescription).toContain('update');
-        expect(actionDescription).toContain('replace');
-        expect(actionDescription).toContain('batch_kramdown');
-        expect(actionDescription).toContain('add_to_daily_note');
-        expect(actionDescription).toContain('docs_info');
+        const actionEnum = tool.inputSchema.properties.action.enum;
+        expect(actionEnum).toContain('insert');
+        expect(actionEnum).toContain('update');
+        expect(actionEnum).toContain('replace');
+        expect(actionEnum).toContain('batch_kramdown');
+        expect(actionEnum).toContain('add_to_daily_note');
+        expect(actionEnum).toContain('docs_info');
     });
 
     it('limits batch_kramdown to 20 IDs', () => {
@@ -94,7 +109,7 @@ describe('block tool', () => {
                     }];
                 }
                 if (endpoint === '/api/block/getDocInfo' && body?.id === 'missing') {
-                    throw new Error('SiYuan API error: -1 - 未找到 ID 为 [missing] 的内容块');
+                    throw requestError('SiYuan API error: -1 - 未找到 ID 为 [missing] 的内容块');
                 }
                 if (endpoint === '/api/block/getBlockKramdowns') {
                     expect(body).toEqual({
@@ -120,7 +135,7 @@ describe('block tool', () => {
             ids,
         }, buildDefaultToolConfig().block, batchPermMgr as never);
 
-        expect(parseResult(result)).toEqual({
+        expect(parseResult(result)).toMatchObject({
             items: [
                 { id: 'allowed-a', ok: true, kramdown: 'Alpha' },
                 {
@@ -434,6 +449,57 @@ describe('block tool', () => {
             dataType: 'dom',
             data: '<div data-node-id="block-1" data-type="NodeParagraph">alpha<br>forecast line<br>budget tail</div>',
         });
+    });
+
+    function withAttrStore(client: any, initial: Record<string, string>) {
+        const inner = client.request;
+        const store = { attrs: { ...initial } };
+        client.request = vi.fn(async (endpoint: string, body?: Record<string, unknown>) => {
+            if (endpoint === '/api/attr/getBlockAttrs') return { ...store.attrs };
+            if (endpoint === '/api/attr/setBlockAttrs') { store.attrs = { ...store.attrs, ...(body?.attrs as Record<string, string>) }; return null; }
+            if (endpoint === '/api/block/updateBlock' && body?.dataType === 'markdown') { store.attrs = { id: 'block-1' }; return { updated: true }; }
+            return inner(endpoint, body);
+        });
+        return store;
+    }
+
+    it('restores user attributes when block replace adds a tag (Markdown reparse)', async () => {
+        const client = createBlockReplaceClient('alpha budget\n{: id="block-1" custom-status="done"}');
+        const store = withAttrStore(client, { id: 'block-1', 'custom-status': 'done', name: 'n', updated: '1' });
+        const parsed = parseResult(await callBlockTool(client, {
+            action: 'replace',
+            id: 'block-1',
+            edit: { old: 'budget', new: 'budget #tag#' },
+        }, buildDefaultToolConfig().block, permMgr as never));
+
+        expect(client.request).toHaveBeenCalledWith('/api/block/updateBlock', expect.objectContaining({ dataType: 'markdown' }));
+        expect(client.request).toHaveBeenCalledWith('/api/attr/setBlockAttrs', { id: 'block-1', attrs: { 'custom-status': 'done', name: 'n' } });
+        expect(store.attrs['custom-status']).toBe('done');
+        expect(parsed.restoredAttrs).toEqual(['custom-status', 'name']);
+    });
+
+    it('does not touch attributes for a DOM block replace (the kernel keeps them)', async () => {
+        const client = createBlockReplaceClient();
+        withAttrStore(client, { id: 'block-1', 'custom-status': 'done' });
+        const parsed = parseResult(await callBlockTool(client, {
+            action: 'replace',
+            id: 'block-1',
+            edit: { old: 'budget', new: 'forecast' },
+        }, buildDefaultToolConfig().block, permMgr as never));
+
+        expect(client.request).not.toHaveBeenCalledWith('/api/attr/setBlockAttrs', expect.anything());
+        expect(parsed.restoredAttrs).toBeUndefined();
+    });
+
+    it('restores user attributes dropped by a Markdown block update', async () => {
+        const client = createBlockReplaceClient();
+        withAttrStore(client, { id: 'block-1', 'custom-status': 'done', bookmark: 'b' });
+        const parsed = parseResult(await callBlockTool(client, {
+            action: 'update', id: 'block-1', dataType: 'markdown', data: 'new text',
+        }, buildDefaultToolConfig().block, permMgr as never));
+
+        expect(client.request).toHaveBeenCalledWith('/api/attr/setBlockAttrs', { id: 'block-1', attrs: { 'custom-status': 'done', bookmark: 'b' } });
+        expect(parsed.restoredAttrs).toEqual(['custom-status', 'bookmark']);
     });
 
     it('supports sequential block replacements with replace_all', async () => {
