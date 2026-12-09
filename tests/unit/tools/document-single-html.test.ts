@@ -14,7 +14,7 @@ const bytes = (value: string) => Buffer.from(value, 'utf8');
 const config = buildDefaultToolConfig().document;
 const missing = () => new SiYuanRequestError('api', 'Test fixture file absent', { status: 202, apiCode: 404 });
 
-function fixture(options: { dom?: string; canRead?: boolean; files?: Record<string, string>; mathUnavailable?: boolean; unknownWrite?: boolean } = {}) {
+function fixture(options: { dom?: string; canRead?: boolean; files?: Record<string, string>; mathUnavailable?: boolean; highlightUnavailable?: boolean; unknownWrite?: boolean } = {}) {
     const saved = new Map<string, string>();
     const resources = new Map(Object.entries(options.files ?? {}));
     const permMgr = { reload: vi.fn(), canRead: vi.fn(() => options.canRead ?? true), canWrite: vi.fn(() => false), get: () => 'none' };
@@ -36,6 +36,11 @@ function fixture(options: { dom?: string; canRead?: boolean; files?: Record<stri
             return bytes(resources.get(path)!);
         }),
         requestResource: vi.fn(async (path: string) => {
+            if (path.endsWith('highlight.min.js')) {
+                return options.highlightUnavailable
+                    ? new Response(null, { status: 404 })
+                    : new Response('window.hljs = { highlightElement: () => {} };');
+            }
             if (options.mathUnavailable) return new Response(null, { status: 404 });
             if (path.endsWith('katex.min.css')) return new Response('@font-face{font-family:KaTeX;src:url(fonts/Math.woff2),url(fonts/Math.woff)}');
             if (path.endsWith('katex.min.js')) return new Response('window.katex = { renderToString: () => "", render: () => {} };');
@@ -134,6 +139,47 @@ describe('document.export_single_html', () => {
         expect(result.path).toBe(dir + '/报告试验_甲__夏_乙__.html');
         const long = await run('🧪'.repeat(55));
         expect(long.path).toBe(dir + '/' + '🧪'.repeat(40) + '.html');
+    });
+
+    it('computes UTF-8 sizes without the missing goja Buffer.byteLength method', async () => {
+        const { run, saved } = fixture({ dom: '<p>现场记录 🧪</p>' });
+        const byteLength = vi.spyOn(Buffer, 'byteLength').mockImplementation(() => {
+            throw new Error("Object has no member 'byteLength'");
+        });
+        let result: Awaited<ReturnType<typeof run>>;
+        try {
+            result = await run('测线记录 🧪');
+        } finally {
+            byteLength.mockRestore();
+        }
+        expect(result.path).toBe(dir + '/测线记录 🧪.html');
+        expect(result.bytes).toBe(Buffer.byteLength(saved.get(result.path)!));
+    });
+
+    const codeAndCallout = '<div data-type="NodeCodeBlock" data-node-id="sample">' +
+        '<div class="protyle-action"><span class="protyle-action__language">Python</span></div>' +
+        '<div class="hljs"><div></div><div contenteditable="true">if x &lt; 2:\n    print("&lt;b&gt;")\n</div></div></div>' +
+        '<div data-type="NodeCallout" data-subtype="IMPORTANT" data-node-id="notice">' +
+        '<div class="callout-info" contenteditable="false">Important</div>' +
+        '<div class="callout-content"><div data-type="NodeParagraph">Recheck the baseline.</div></div></div>';
+
+    it('retains code whitespace and callout structure and embeds the offline highlighter', async () => {
+        const { run, saved, client } = fixture({ dom: codeAndCallout });
+        const result = await run();
+        const html = saved.get(result.path);
+        expect(result.failed).toEqual([]);
+        expect(client.requestResource).toHaveBeenCalledWith('/stage/protyle/js/highlight.js/highlight.min.js');
+        expect(html).toContain('<pre id="sample"><code class="language-python" data-language="python">if x &lt; 2:\n    print(&quot;&lt;b&gt;&quot;)\n</code></pre>');
+        expect(html).toContain('<aside id="notice" class="callout" data-kind="important"><div class="callout-info">Important</div><div class="callout-content"><p>Recheck the baseline.</p></div></aside>');
+        expect(html).toContain('<script src="data:text/javascript;charset=utf-8;base64,');
+    });
+
+    it('keeps readable code when the offline highlighter is unavailable', async () => {
+        const { run, saved } = fixture({ dom: codeAndCallout, highlightUnavailable: true });
+        const result = await run();
+        expect(result.failed).toEqual([expect.objectContaining({ kind: 'code_highlight', source: 'Highlight.js' })]);
+        expect(saved.get(result.path)).toContain('if x &lt; 2:\n    print');
+        expect(saved.get(result.path)).not.toContain('<script');
     });
 
     it('checks source read permission and rejects a filename containing a directory', async () => {

@@ -2,7 +2,7 @@ import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import type { SiYuanClient } from '../../api/client';
 import { getConf } from '../../api/system';
 import {
-    attr, dataUrl, elements, escapeHtml, isElement, loadMath, localAssetPath, packAttachment, resourceMime,
+    attr, dataUrl, elements, escapeHtml, isElement, loadCodeHighlighter, loadMath, localAssetPath, packAttachment, resourceMime, textContent,
     MAX_HTML_EXPORT_BYTES, type createAssetReader, type HtmlElement,
 } from './single-html-assets';
 
@@ -14,8 +14,19 @@ const PAGE_CSS = `
 *{box-sizing:border-box}
 main{max-width:1060px;margin:auto;padding:clamp(20px,5vw,60px)}
 h1,h2,h3,h4,h5,h6{line-height:1.25;overflow-wrap:anywhere}h1:first-child{margin-top:0}
-p,li{overflow-wrap:anywhere}a{color:#205a87}code,pre{font-family:ui-monospace,monospace}pre{white-space:pre-wrap;background:#f4f6f8;padding:12px}
+p,li{overflow-wrap:anywhere}a{color:#205a87}code,pre{font-family:ui-monospace,monospace}
+pre{white-space:pre;overflow-x:auto;background:#f4f6f8;padding:12px;border-radius:5px;tab-size:4}
+.hljs-comment,.hljs-quote{color:#596a75}.hljs-keyword,.hljs-selector-tag,.hljs-literal{color:#a12549}
+.hljs-string,.hljs-regexp,.hljs-attr{color:#166446}.hljs-number,.hljs-built_in,.hljs-variable{color:#75409b}
+.hljs-title,.hljs-section,.hljs-symbol{color:#175889}
 blockquote{margin-left:0;padding-left:12px;border-left:3px solid #bfc9d3}
+.callout{--accent:#2d6291;--fill:#edf5fc;margin-block:1rem;padding:.75rem 1rem;border-left:4px solid var(--accent);border-radius:5px;background:var(--fill)}
+.callout[data-kind=tip]{--accent:#2a7554;--fill:#eaf6ef}
+.callout[data-kind=important]{--accent:#6947a3;--fill:#f2eef9}
+.callout[data-kind=warning]{--accent:#956300;--fill:#fff6e3}
+.callout[data-kind=caution]{--accent:#a92d45;--fill:#fdeef1}
+.callout-info{display:flex;gap:.5rem;align-items:baseline;font-weight:700;color:var(--accent)}
+.callout-content>:first-child{margin-top:.35rem}.callout-content>:last-child{margin-bottom:0}
 img{max-width:100%;height:auto;vertical-align:middle}
 .table-scroll,.equation-block{max-width:100%;overflow:auto;margin-block:1rem}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd3da;padding:.4em .6em;text-align:left}th{background:#eff3f7}
@@ -36,6 +47,16 @@ const STATIC_BLOCKS: Record<string, string> = { NodeParagraph: 'p', NodeBlockquo
 const FRONTEND_BLOCKS = new Set(['NodeBlockQueryEmbed', 'NodeBlockEmbed', 'NodeWidget', 'NodeAttributeView', 'NodeHTMLBlock']);
 const IMAGE_DATA = /^data:image\/[a-z0-9.+-]+[;,]/i;
 const MAX_ISSUES = 100;
+const utf8 = new TextEncoder();
+const CODE_HIGHLIGHT_BOOTSTRAP = `if (typeof hljs !== 'undefined') {
+    for (const code of document.querySelectorAll('pre code[data-language]')) {
+        if (hljs.getLanguage(code.dataset.language)) hljs.highlightElement(code);
+    }
+}`;
+
+function hasClass(el: HtmlElement, name: string): boolean {
+    return attr(el, 'class').split(/\s+/).includes(name);
+}
 
 function anchor(href: string, label: string, id = ''): string {
     if (!/^(https?:\/\/|mailto:|siyuan:\/\/blocks\/|#|\/?assets\/)/i.test(href) || /[\\\x00-\x1f\x7f]/.test(href)) {
@@ -73,6 +94,7 @@ export async function renderSingleHtml(input: {
     const failed: ResourceIssue[] = [], skipped: ResourceIssue[] = [];
     const stats = { images: 0, equations: 0, katexFonts: 0, interactiveAttachments: 0, attachmentDependencies: 0, failed: 0, skipped: 0 };
     let inlineBytes = 0;
+    let highlightCode = false;
     const attachmentCache = new Map<string, ReturnType<typeof packAttachment>>();
 
     function issue(list: 'failed' | 'skipped', kind: string, source: string, reason: string) {
@@ -104,7 +126,7 @@ export async function renderSingleHtml(input: {
                 return label(alt || 'Image unavailable');
             }
         }
-        if (!reserveInlineBytes(Buffer.byteLength(data, 'utf8'))) {
+        if (!reserveInlineBytes(utf8.encode(data).byteLength)) {
             issue('skipped', 'image', src, 'Image exceeds the remaining export size budget');
             return label(alt || 'Image unavailable');
         }
@@ -164,6 +186,20 @@ export async function renderSingleHtml(input: {
             issue('skipped', 'block', nodeId, type + ' has no static document representation');
             return '<div' + idAttr + '>' + label('Block unavailable offline') + '</div>';
         }
+        if (type === 'NodeCodeBlock') {
+            const descendants = [...elements(el)];
+            const languageNode = descendants.find(node => hasClass(node, 'protyle-action__language'));
+            const language = languageNode ? textContent(languageNode).trim().toLowerCase() : '';
+            const container = descendants.find(node => hasClass(node, 'hljs'));
+            const code = (container && [...elements(container)].find(node => attr(node, 'contenteditable') === 'true'))
+                ?? descendants.find(node => node.tagName === 'code');
+            if (code) {
+                const highlight = /^(?!no-?highlight$|plain(?:text)?$|text$)[a-z0-9_+#.-]{1,40}$/.test(language);
+                highlightCode ||= highlight;
+                const codeAttributes = highlight ? ' class="language-' + language + '" data-language="' + language + '"' : '';
+                return '<pre' + idAttr + '><code' + codeAttributes + '>' + escapeHtml(textContent(code)) + '</code></pre>';
+            }
+        }
         if (type === 'NodeMathBlock' || marks.includes('inline-math')) {
             const tex = escapeHtml(attr(el, 'data-content'));
             const block = type === 'NodeMathBlock';
@@ -192,6 +228,15 @@ export async function renderSingleHtml(input: {
         let tag = STATIC_BLOCKS[type] || original;
         let attributes = idAttr;
         let prefix = '';
+        if (type === 'NodeCallout') {
+            const kind = subtype.toLowerCase();
+            const known = /^(note|tip|important|warning|caution)$/.test(kind);
+            return '<aside' + idAttr + ' class="callout"' + (known ? ' data-kind="' + kind + '"' : '') + '>' + content + '</aside>';
+        }
+        if (owner && attr(owner, 'data-type') === 'NodeCallout' && original === 'div') {
+            const section = classes.find(c => c === 'callout-info' || c === 'callout-content');
+            if (section) return '<div class="' + section + '">' + content + '</div>';
+        }
         if (type === 'NodeHeading') tag = /^h[1-6]$/.test(subtype) ? subtype : 'h2';
         if (type === 'NodeList') tag = subtype === 'o' ? 'ol' : 'ul';
         if (type === 'NodeListItem') {
@@ -242,9 +287,21 @@ export async function renderSingleHtml(input: {
             issue('failed', 'math', 'KaTeX', 'Could not load offline KaTeX assets; formulas are included as TeX');
         }
     }
-    const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    let html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
         '<meta http-equiv="Content-Security-Policy" content="' + escapeHtml(contentSecurityPolicy(stats.interactiveAttachments > 0)) + '"><title>' + escapeHtml(title) +
         '</title><style>' + css + '</style></head><body><main>' + coverHtml + '<h1 id="' + escapeHtml(id) + '">' +
-        escapeHtml(title) + '</h1>' + body + '</main>' + scripts + '</body></html>';
-    return { html, stats, skipped, failed };
+        escapeHtml(title) + '</h1>' + body + '</main>' + scripts;
+    const end = '</body></html>';
+    if (highlightCode) {
+        try {
+            const engine = await loadCodeHighlighter(client);
+            const bootstrap = dataUrl('text/javascript;charset=utf-8', CODE_HIGHLIGHT_BOOTSTRAP);
+            const highlight = '<script src="' + engine + '"></script><script src="' + bootstrap + '"></script>';
+            if (utf8.encode(html).byteLength + highlight.length + end.length <= MAX_HTML_EXPORT_BYTES) html += highlight;
+            else issue('skipped', 'code_highlight', 'Highlight.js', 'Syntax highlighting exceeds the remaining export size budget');
+        } catch {
+            issue('failed', 'code_highlight', 'Highlight.js', 'Could not load offline syntax highlighting; code is included as plain text');
+        }
+    }
+    return { html: html + end, stats, skipped, failed };
 }

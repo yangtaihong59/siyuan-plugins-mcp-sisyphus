@@ -132,7 +132,7 @@ export async function packAttachment(
     const dependencies = new Set<string>();
     let assetBytes = 0;
     function embedded(mime: string, bytes: Uint8Array | string): string {
-        assetBytes += typeof bytes === 'string' ? Buffer.byteLength(bytes, 'utf8') : bytes.byteLength;
+        assetBytes += typeof bytes === 'string' ? new TextEncoder().encode(bytes).byteLength : bytes.byteLength;
         if (assetBytes > MAX_RESOURCE_BYTES) throw new Error('Inline attachment dependencies exceed the export size budget');
         return dataUrl(mime, bytes);
     }
@@ -240,4 +240,14 @@ export async function loadMath(client: SiYuanClient): Promise<{ css: string; scr
     const script = await engine.text();
     if (!fonts || !script.includes('renderToString')) throw new Error('SiYuan KaTeX stylesheet or engine is unavailable');
     return { css: escapeStyle(embedded + css.slice(end)), script: dataUrl('text/javascript;charset=utf-8', script), fonts };
+}
+
+export async function loadCodeHighlighter(client: SiYuanClient): Promise<string> {
+    const response = await client.requestResource('/stage/protyle/js/highlight.js/highlight.min.js');
+    if (!response.ok) throw new Error('SiYuan Highlight.js resource is unavailable');
+    const script = await response.text();
+    if (!script.includes('highlightElement') || script.length > 1_250_000) {
+        throw new Error('SiYuan Highlight.js resource is invalid or oversized');
+    }
+    return dataUrl('text/javascript;charset=utf-8', script);
 }

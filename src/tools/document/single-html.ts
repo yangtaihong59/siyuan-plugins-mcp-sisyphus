@@ -11,6 +11,7 @@ import { renderSingleHtml } from './single-html-render';
 
 const EXPORT_DIRECTORY = '/temp/export';
 const MAX_DOM_RESPONSE_BYTES = 2 * 1024 * 1024;
+const utf8 = new TextEncoder();
 // Serialize name selection and putFile within this server or CLI process.
 const pendingExports = new Map<string, Promise<string>>();
 
@@ -22,7 +23,7 @@ function fileStem(value: string): string {
         .replace(/\s/g, ' ').trim().replace(/^[. ]+/, '');
     let stem = '';
     for (const char of cleaned) {
-        if (Buffer.byteLength(stem + char, 'utf8') > 160) break;
+        if (utf8.encode(stem + char).byteLength > 160) break;
         stem += char;
     }
     const safe = stem.replace(/[. ]+$/, '') || 'document';
@@ -69,7 +70,7 @@ export const handleExportSingleHtml: ToolActionHandler = async ({ client, permMg
     const { html, ...report } = await renderSingleHtml({
         client, readAsset: createAssetReader(client, context), dom: result.dom, title, id: context.documentId, cover,
     });
-    const bytes = Buffer.byteLength(html, 'utf8');
+    const bytes = utf8.encode(html).byteLength;
     if (bytes > MAX_HTML_EXPORT_BYTES) throw new Error('Single HTML exceeds the 7 MiB export limit');
     const path = await saveExport(client, parsed.filename ?? title, html);
     return createJsonResult({ success: true, id: context.documentId, path, bytes, ...report });
