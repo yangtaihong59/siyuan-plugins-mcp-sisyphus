@@ -151,6 +151,77 @@ it('uses the boot budget for a document prefix and reports omitted text', async 
     } finally { db.close(); }
 });
 
+it('keeps core preferences when a long handoff borrows their unused budget', async () => {
+    const project = binding.entries[0];
+    const handoff = '项目进展。'.repeat(800);
+    const {db, client, addDocument} = orderedMemoryKernel('回答先给结论。');
+    try {
+        addDocument({documentID: id(11), title: '第二条偏好', body: '检查结论。'});
+        addDocument({documentID: id(12), title: '项目交接', body: handoff, sectionID: binding.handoffs, projectID: project.handoff});
+        const data = parseResult(await callMemoryTool(client, {action: 'boot', project: project.name}, config.memory, createMockPermissionManager()));
+        expect(data.items).toMatchObject([
+            {documentID: id(12), source: 'handoff'},
+            {documentID: id(10), excerpt: '回答先给结论。'},
+            {documentID: id(11), excerpt: '检查结论。'},
+        ]);
+        expect(data.items[0].excerpt.length).toBeGreaterThan(2500);
+        expect(handoff.startsWith(data.items[0].excerpt)).toBe(true);
+        expect(data.truncated).toBe(true);
+        expect(measureApproxText(JSON.stringify(data)).approxTokens).toBeLessThanOrEqual(800);
+    } finally { db.close(); }
+});
+
+it('keeps other core notes when a long core note borrows an unused handoff budget', async () => {
+    const project = binding.entries[0];
+    const {db, client, addDocument} = orderedMemoryKernel('核心正文。'.repeat(900));
+    try {
+        addDocument({documentID: id(11), title: '第二条偏好', body: '先验证再汇报。'});
+        addDocument({documentID: id(12), title: '项目交接', body: '继续测试。', sectionID: binding.handoffs, projectID: project.handoff});
+        const data = parseResult(await callMemoryTool(client, {action: 'boot', project: project.name}, config.memory, createMockPermissionManager()));
+        expect(data.items).toMatchObject([
+            {documentID: id(12), excerpt: '继续测试。'},
+            {documentID: id(10)},
+            {documentID: id(11), excerpt: '先验证再汇报。'},
+        ]);
+        expect(data.items[1].excerpt.length).toBeGreaterThan(2500);
+        expect(data.truncated).toBe(true);
+        expect(measureApproxText(JSON.stringify(data)).approxTokens).toBeLessThanOrEqual(800);
+    } finally { db.close(); }
+});
+
+it('shares the boot budget between long handoff and core notes', async () => {
+    const project = binding.entries[0];
+    const {db, client, addDocument} = orderedMemoryKernel('核心一。'.repeat(1000));
+    try {
+        addDocument({documentID: id(11), title: '另一条长期偏好', body: '核心二。'.repeat(1000)});
+        addDocument({documentID: id(12), title: '项目交接', body: '项目进展。'.repeat(800), sectionID: binding.handoffs, projectID: project.handoff});
+        const result = await callMemoryTool(client, {action: 'boot', project: project.name}, config.memory, createMockPermissionManager());
+        const data = parseResult(result);
+        const lengths = data.items.map(item => item.excerpt.length);
+        expect(lengths).toHaveLength(3);
+        expect(lengths[0]).toBeGreaterThan(1200);
+        expect(lengths[1]).toBeGreaterThan(600);
+        expect(Math.abs(lengths[1] - lengths[2])).toBeLessThanOrEqual(1);
+        expect(data.truncated).toBe(true);
+        expect(measureApproxText(result.content[0].text).approxTokens).toBeLessThanOrEqual(800);
+    } finally { db.close(); }
+});
+
+it('skips semantic and link expansion when literal recall fills all five slots', async () => {
+    const {db, client, addDocument} = orderedMemoryKernel('命中词');
+    try {
+        for (let n = 11; n <= 14; n++) addDocument({documentID: id(n), title: '记忆', body: '命中词'});
+        const run = async (options: Record<string, boolean>) => parseResult(await callMemoryTool(client,
+            {action: 'recall', query: '命中词', ...options}, config.memory, createMockPermissionManager()));
+        expect(await run({})).toMatchObject({items: Array(5).fill(expect.objectContaining({excerpt: '命中词'})), truncated: false});
+        client.requestRead.mockClear();
+        const data = await run({semantic: true, linked: true});
+        expect(client.requestRead.mock.calls.some(([endpoint, args]) =>
+            endpoint.endsWith('semanticSearchBlock') || args?.stmt?.includes('FROM refs'))).toBe(false);
+        expect(data).toMatchObject({items: Array(5).fill(expect.objectContaining({excerpt: '命中词'})), truncated: true});
+    } finally { db.close(); }
+});
+
 it('reports recall excerpts that omit surrounding blocks or start mid-block', async () => {
     for (const body of ['## 其他\n\n这里有命中词。', '前'.repeat(200) + '命中词' + '后'.repeat(50)]) {
         const {db, client} = orderedMemoryKernel(body);

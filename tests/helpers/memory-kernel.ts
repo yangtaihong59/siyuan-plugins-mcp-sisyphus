@@ -11,25 +11,34 @@ export function orderedMemoryKernel(body: string, sectionID = binding.core, kram
     const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
     const db = new DatabaseSync(':memory:');
     db.exec('CREATE TABLE blocks (id TEXT PRIMARY KEY, root_id, box, path, type, content TEXT, updated, sort, hash)');
-    const folderPath = '/' + [binding.rootId, sectionID].join('/');
-    const documentID = id(10);
-    const path = folderPath + '/' + documentID + '.sy';
+    db.exec('CREATE TABLE refs (box, root_id, def_block_root_id)');
+    const livePaths = new Map<string, string>();
+    const bodies = new Map<string, string>();
     const insert = db.prepare('INSERT INTO blocks VALUES(?,?,?,?,?,?,?,?,?)');
-    insert.run(documentID, documentID, notebookId, path, 'd', '交接', 1, 0, 'rev1');
-    body.split('\n\n').forEach((part, i) => {
-        const heading = part.startsWith('## ');
-        insert.run(id(500 - i), documentID, notebookId, path, heading ? 'h' : 'p',
-            heading ? part.slice(3) : part, 1, heading ? 5 : 10, 'blockRev');
-    });
-    const livePaths = new Map([[sectionID, folderPath + '.sy'], [documentID, path]]);
+    let nextBlock = 500;
+    function addDocument(note: { documentID: string; title: string; body: string; sectionID?: string;
+        projectID?: string; kramdown?: string; updated?: number }) {
+        const folderPath = '/' + [binding.rootId, note.sectionID ?? binding.core, note.projectID].filter(Boolean).join('/');
+        const path = folderPath + '/' + note.documentID + '.sy';
+        const updated = note.updated ?? 1;
+        livePaths.set(note.projectID ?? note.sectionID ?? binding.core, folderPath + '.sy');
+        livePaths.set(note.documentID, path);
+        bodies.set(note.documentID, note.kramdown ?? note.body);
+        insert.run(note.documentID, note.documentID, notebookId, path, 'd', note.title, updated, 0, 'rev1');
+        for (const part of note.body.split('\n\n')) {
+            const heading = part.startsWith('## ');
+            insert.run(id(nextBlock--), note.documentID, notebookId, path, heading ? 'h' : 'p',
+                heading ? part.slice(3) : part, updated, heading ? 5 : 10, 'blockRev');
+        }
+    }
+    const documentID = id(10);
+    addDocument({ documentID, title: '交接', body, sectionID, kramdown });
     const client = createMockClient({ request: async (endpoint: string, args: any) => {
         if (endpoint === '/api/query/sql') return db.prepare(args.stmt).all();
-        if (endpoint === '/api/block/getBlockKramdown') {
-            expect(args.id).toBe(documentID);
-            return { id: args.id, kramdown };
-        }
+        if (endpoint === '/api/block/getBlockKramdown') return { id: args.id, kramdown: bodies.get(args.id) };
+        if (endpoint === '/api/search/semanticSearchBlock') return { blocks: [] };
         expect(endpoint).toBe('/api/filetree/getPathByID');
         return { notebook: notebookId, path: livePaths.get(args.id) };
     } });
-    return { db, client, livePaths, documentID };
+    return { db, client, livePaths, documentID, addDocument };
 }

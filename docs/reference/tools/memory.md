@@ -20,13 +20,15 @@ Omit project for shared queues. Set `project` for project notes, plus `handoff=t
 
 For strict writes, use `validateOnly=true`, inspect the preview and send the returned `preflight.commitArgs` unchanged. Verify by ID. Never store secrets or full transcripts.
 
-Literal results take priority. Optional semantic lookup may send queries to the configured embedding provider. One-hop reference expansion and semantic results are checked against the selected folders. Review suggestions compare titles and excerpts on the current page and flag notes older than 180 days. No automatic merging or conversation capture.
+At startup, common notes and the project handoff share a budget of about 800 estimated tokens. Each group can use the other's remaining space. The response reserves space for the selected titles and document IDs before filling in excerpts. Check `truncated` before treating the response as complete.
+
+Literal results take priority. Once five notes fill the result, requested semantic or reference expansion is skipped and the result is marked as truncated. Optional semantic lookup may send queries to the configured embedding provider. One-hop reference expansion and semantic results are checked against the selected folders. Review suggestions compare titles and excerpts on the current page and flag notes older than 180 days. No automatic merging or conversation capture.
 
 ## Automatic capture and resuming a project
 
 Bind a project and expand **Automatic capture and session continuity** in Personal Memory. Install a CLI build with `memory-hook` on the client PATH. Merge the generated [Claude Code hooks](https://code.claude.com/docs/en/hooks) into project-local settings and start a new session. Enable boot, projects, remember and summarize, write permission and the strict coordinator. Other clients can pipe equivalent JSON events to `siyuan-sisyphus memory-hook --project Demo`. MCP alone does not emit client events.
 
-SessionStart returns the latest project handoff and common notes as untrusted context. UserPromptSubmit selects up to three explicit preferences or decisions such as “I prefer” or “We decided” for shared pending review. Stop extracts marked progress lines such as “Done” and “Next steps” from last_assistant_message and saves them directly to the project handoff folder. No transcript file is opened. Same-title writes are refused. Common secret markers skip capture, but filtering is incomplete. Avoid sensitive projects. Add `--dry-run` to print a local plan with sample data. Remove the three commands to opt out.
+SessionStart returns the latest project handoff and common notes as untrusted context, including the selected titles, document IDs and truncation status. UserPromptSubmit selects up to three explicit preferences or decisions such as “I prefer” or “We decided” for shared pending review. Stop extracts marked progress lines such as “Done” and “Next steps” from last_assistant_message and saves them directly to the project handoff folder. No transcript file is opened. Same-title writes are refused. Common secret markers skip capture, but filtering is incomplete. Avoid sensitive projects. Add `--dry-run` to print a local plan with sample data. Remove the three commands to opt out.
 
 Omit --project for common notes and optional pending suggestions only. This mode never writes a handoff.
 
