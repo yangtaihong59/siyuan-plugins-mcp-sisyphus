@@ -155,6 +155,7 @@
     "memory_autoConfig": "Install the updated siyuan-sisyphus CLI. Merge these hooks into the project’s .claude/settings.local.json, preserving existing settings. Start a new session. Remove these three commands to disable.",
     "memory_autoName": "Use a simple project name starting with a letter or number to generate commands.",
     "memory_organize": "Organize memories",
+    "memory_reviewTruncated": "Some of this note is hidden. Open the title to read the full note before confirming.",
     "memory_reviewHint": "Pending and archived notes are shared and excluded from recall. Open the full note before moving it. Similarity checks cover the current page.",
     "memory_pending": "Pending",
     "memory_published": "Active",

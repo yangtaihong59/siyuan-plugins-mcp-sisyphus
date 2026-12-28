@@ -155,6 +155,7 @@
     "memory_autoConfig": "安装新版 siyuan-sisyphus CLI 后，将下面的 hooks 合并到该项目的 .claude/settings.local.json，保留已有配置。新会话生效，移除这三个命令即可停用。",
     "memory_autoName": "自动生成命令仅支持以文字或数字开头的简单项目名。",
     "memory_organize": "整理记忆",
+    "memory_reviewTruncated": "还有正文未显示。请点开标题核对全文后再确认。",
     "memory_reviewHint": "待确认和归档由各项目共用，不参与日常召回。操作前请点标题核对全文。相似和同名提示只比较当前页。",
     "memory_pending": "待确认",
     "memory_published": "使用中",

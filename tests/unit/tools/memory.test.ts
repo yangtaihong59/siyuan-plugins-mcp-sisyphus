@@ -109,7 +109,8 @@ it('executes scoped SQL for core, latest handoff and literal recall, then rechec
         ...config.memory, actions:{...config.memory.actions, review:true}
     }, createMockPermissionManager());
     expect(parseResult(review).items.map((item:any) => item.title)).toEqual(['long','core']);
-    expect(parseResult(review).items[1].suggestions).toContainEqual({kind:'similar_excerpt',otherID:id(17)});
+    expect(parseResult(review).items[0]).toMatchObject({truncated: true});
+    expect(parseResult(review).items[1]).toMatchObject({truncated: false, excerpt: "O'Brien 发布 0"});
     paths.set(id(11), paths.get(id(11))!.replace(id(6), id(8)));
     expect(await titles({ action: 'recall', project: 'A', query: 'decision' })).toEqual([]);
     expect(client.requestWrite).not.toHaveBeenCalled();

@@ -58,7 +58,8 @@
     {#each result.items as item}
         <article>
             <a href={'siyuan://blocks/' + item.documentID}>{item.title} ↗︎</a>
-            <p>{item.excerpt}</p>
+            <p class="sisy-review-excerpt">{item.excerpt}</p>
+            {#if item.truncated}<p><strong>{t('reviewTruncated')}</strong></p>{/if}
             {#each item.suggestions as suggestion}
                 {#if suggestion.otherID}<a href={'siyuan://blocks/' + suggestion.otherID}>{t(suggestion.kind)} ↗︎</a>
                 {:else}<small>{t(suggestion.kind)}</small>{/if}
@@ -87,6 +88,7 @@
     select {max-width:100%}
     article {border-top:1px solid var(--mcp-config-border); margin-top:16px; padding-top:16px}
     p,small {color:var(--mcp-config-caption-color); line-height:1.6; overflow-wrap:anywhere}
+    .sisy-review-excerpt {white-space:pre-wrap}
     a {color:var(--b3-theme-primary)}
     [role=alert] {color:var(--b3-card-error-color)}
 </style>
