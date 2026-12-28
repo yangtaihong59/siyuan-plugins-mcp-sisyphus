@@ -4,9 +4,9 @@
 
 > ⚠️ **Prerequisite: This CLI requires the `siyuan-plugins-mcp-sisyphus` plugin from this repo.** Install and enable the plugin in SiYuan first, then open the plugin settings panel and configure permissions before running CLI tool commands. The CLI now checks this requirement and will fail fast if the plugin is missing or not initialized.
 
-Direct command-line control for [SiYuan Note](https://b3log.org/siyuan). Think of it like `obsidian-cli` but for SiYuan — every MCP tool (fs, block, annotation, document, notebook, av, search, tag, file, timeline, system, flashcard, extension, mascot, feedback) is exposed as a subcommand you can call directly from a shell.
+Direct command-line control for [SiYuan Note](https://b3log.org/siyuan). The CLI exposes all 16 aggregate tools as shell subcommands. 15 are enabled by default, and Personal Memory is opt-in.
 
-> **Latest release v0.4.0** — With plugin v0.8.0, use `annotation` to read a round of comments, sign replies and edit selected text.
+> **Latest release v0.4.0** — With plugin v0.8.0, use `annotation` to read a round of comments, sign replies and edit selected text. Use `memory` for preferences and project handoffs, and `memory-hook` to load them at session startup.
 
 > **v0.3.0** — Preflight prints a write-impact preview before the commit command (`--preview full` for full before/after text); restricted, notebook-scoped `query_sql`; `--if-match` for the optional low-risk one-step write mode (off by default); batch `document create --docs-json`; many fixes from multi-round AI usability testing. Breaking: `search_refs` now returns referencing blocks and drops `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`. Shared with plugin `v0.7.0`.
 
@@ -68,6 +68,14 @@ siyuan-sisyphus list           # see all available tools
 siyuan-sisyphus list block     # see all actions for a tool
 siyuan-sisyphus help block append
 ```
+
+Existing notebooks are read-only by default. Before writing through the CLI, set the target notebook to **Read/Write (No Delete)** (`rw`) under **Permissions** in the plugin settings.
+
+## Use personal memory in a session
+
+Personal Memory is off by default. In the plugin settings, open **Personal memory**, choose a notebook and enable the feature. Then run `siyuan-sisyphus memory boot --json` for common notes, or add `--project <name>` for the latest handoff from a bound project.
+
+For Claude Code, copy the hook configuration from **Automatic capture and session continuity** and merge it into the project’s `.claude/settings.local.json`. The hooks call `siyuan-sisyphus memory-hook`. The startup hook loads memory. Optional hooks can save preferences for review and record project handoffs when the required write actions are enabled. [Personal memory guide](../docs/reference/tools/memory.md)
 
 ## Review a round of annotations
 

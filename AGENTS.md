@@ -11,7 +11,7 @@
 1. **MCP Server 插件**：作为 SiYuan 插件运行，对外暴露 MCP（Model Context Protocol）服务。AI 客户端（Claude Desktop、Cursor、Cherry Studio 等）通过 HTTP 或 stdio 连接。
 2. **独立 CLI `siyuan-sisyphus`**：发布到 npm 的包名 `siyuan-sisyphus`，安装后提供 `siyuan-sisyphus` / `sisyphus` 命令。直接通过思源 HTTP API 执行单次操作后退出，无需 MCP 客户端。
 
-两种接口共享同一套底层能力，覆盖思源绝大部分功能：笔记本管理、文档操作、块级读写、属性视图（数据库）、搜索、标签、文件资源、闪卡、系统接口等。聚合工具类别和静态 action 清单以 `src/core/config.ts` 的 `TOOL_CATEGORIES` 与 `ACTIONS_BY_CATEGORY` 为唯一事实来源；`extension` 还可按官方注册表发现动态 action。
+两种接口共享同一套底层能力，覆盖思源绝大部分功能：笔记本管理、文档操作、块级读写、属性视图（数据库）、搜索、标签、文件资源、闪卡、系统接口等。共 16 个聚合工具，默认开启 15 个，个人记忆按需开启。聚合工具类别和静态 action 清单以 `src/core/config.ts` 的 `TOOL_CATEGORIES` 与 `ACTIONS_BY_CATEGORY` 为唯一事实来源；`extension` 还可按官方注册表发现动态 action。
 
 - 仓库地址：`https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus`
 - 作者：Taihong Yang
@@ -107,6 +107,8 @@ siyuan-plugins-mcp-sisyphus/
 │   │   ├── notebook/            # notebook 工具（index.ts + handlers.ts + schemas.ts）
 │   │   ├── document/            # document 工具
 │   │   ├── block/               # block 工具
+│   │   ├── annotation/          # 提交的批注、意见修订与回复
+│   │   ├── memory/              # 个人记忆、项目交接与审核动作
 │   │   ├── av/                  # av（数据库）工具：definition → rows → carrier → transaction 基础模块 + 按领域的 *-handlers.ts
 │   │   ├── search/              # search 工具（含 sql-builder、restricted-sql 受限 SQL 改写与 restricted-sql-canary 内核自检）
 │   │   ├── file/                # file 工具
@@ -129,6 +131,7 @@ siyuan-plugins-mcp-sisyphus/
 │   │   ├── config.ts            # 配置读写（~/.siyuan-sisyphus/config.json）
 │   │   ├── config-command.ts    # config 子命令：多 profile 管理（list/get/set/use）
 │   │   ├── init.ts              # 交互式初始化
+│   │   ├── memory-hook.ts       # 从 stdin 处理客户端会话事件
 │   │   ├── plugin-check.ts      # 插件在线检测
 │   │   └── runtime.ts           # CLI 运行时环境检测
 │   │
@@ -144,6 +147,7 @@ siyuan-plugins-mcp-sisyphus/
 │   │   ├── plugin/              # 插件入口的功能控制器：版本控制、权限树（含新建笔记本授权）、宠物、反馈传输、HttpServerLauncher（spawn mcp-server.cjs）、renderer-client（基于 fetchPost 的 SiYuanClient）；src/index.ts 只做组装
 │   │   ├── components/          # 桌面悬浮宠物组件与行为逻辑
 │   │   ├── setting/             # 插件设置面板
+│   │   ├── review/              # 桌面批注、阅读进度与原文对比
 │   │   ├── version-control/     # 快照与版本对比面板（Svelte；纯逻辑在 shared/version-control，写操作走 core/timeline-service）
 │   │   └── shared/              # UI 共享组件
 │   │

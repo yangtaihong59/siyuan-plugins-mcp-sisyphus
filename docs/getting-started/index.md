@@ -63,6 +63,8 @@ The repository's validated Codex wrapper lives at `agent-plugin/siyuan-sisyphus`
 
 ## Next Steps
 
+Existing notebooks are read-only by default. Before asking AI to write to one, open **Permissions** in the plugin settings and grant **Read/Write (No Delete)** (`rw`) for that notebook.
+
 After setup, try the [Common Tasks](../reference/common-tasks.md) page for quick MCP/CLI examples.
 
 ## DSH (DeepSeek Harness)

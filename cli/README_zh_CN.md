@@ -4,9 +4,9 @@
 
 > ⚠️ **前置要求：本 CLI 需要配合本仓库的 `siyuan-plugins-mcp-sisyphus` 插件使用。** 请先在 SiYuan 中安装并启用该插件，然后打开插件设置面板完成权限配置后再执行 CLI 工具命令。CLI 现在会主动检查这一前置条件；如果插件未安装或尚未初始化，会直接提示并退出。
 
-这是一个用于直接通过命令行操作 [SiYuan Note](https://b3log.org/siyuan) 的 CLI。你可以把它理解成思源版的 `obsidian-cli`：每个 MCP 工具（`fs`、`block`、`annotation`、`document`、`notebook`、`av`、`search`、`tag`、`file`、`timeline`、`system`、`flashcard`、`extension`、`mascot`、`feedback`）都会暴露成可在 shell 中直接调用的子命令。
+这是一个用于直接通过命令行操作 [SiYuan Note](https://b3log.org/siyuan) 的 CLI。CLI 将 16 个聚合工具作为 shell 子命令提供，默认开启 15 个，个人记忆按需开启。
 
-> **最新版本 v0.4.0** — 配合插件 v0.8.0，使用 `annotation` 按轮读取批注、署名回复和修改选中文字。
+> **最新版本 v0.4.0** — 配合插件 v0.8.0，使用 `annotation` 按轮读取批注、署名回复和修改选中文字。`memory` 可读取偏好和项目交接，`memory-hook` 可在会话开场自动加载。
 
 > **v0.3.0** — 预检先显示写入影响预览再给提交命令（`--preview full` 查看完整前后文本）；受限、按笔记本限定的 `query_sql`；可选“低风险一步写入”（默认关闭）支持 `--if-match`；`document create --docs-json` 批量新建；修复多轮 AI 体验测试发现的一批问题。不兼容：`search_refs` 改为返回引用块并移除 `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`。与插件 `v0.7.0` 同步。
 
@@ -68,6 +68,14 @@ siyuan-sisyphus list           # 查看所有可用工具
 siyuan-sisyphus list block     # 查看某个工具下的所有 action
 siyuan-sisyphus help block append
 ```
+
+已有笔记本默认只读。通过 CLI 写入前，请先在插件设置的「权限管理」中将目标笔记本设为「读写不可删除」（`rw`）。
+
+## 在会话中使用个人记忆
+
+个人记忆默认关闭。在插件设置的「个人记忆」里选择笔记本并启用。运行 `siyuan-sisyphus memory boot --json` 可读取通用记忆。加上 `--project <名称>` 可同时读取已绑定项目的最近交接。
+
+使用 Claude Code 时，从「自动提取与会话接续」复制钩子配置，合并到项目的 `.claude/settings.local.json`。钩子调用 `siyuan-sisyphus memory-hook`，在会话开场加载记忆。开启所需写入动作后，可以选择把偏好存入待确认区、记录项目交接。[个人记忆指南](../docs/zh/reference/tools/memory.md)
 
 ## 处理一轮批注
 
