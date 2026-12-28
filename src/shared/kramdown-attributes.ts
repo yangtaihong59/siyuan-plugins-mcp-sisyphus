@@ -12,7 +12,10 @@ export function updateMarkdownFence(line: string, state: MarkdownFence | null): 
 
     const [, fence, rest] = match;
     const next = { marker: fence[0], length: fence.length };
-    if (!state) return next;
+    if (!state) {
+        // A formula or backtick span closed on the same line does not start a block fence.
+        return (next.marker === '$' || next.marker === '`') && rest.trimEnd().endsWith(fence) ? null : next;
+    }
     return !listMarker && next.marker === state.marker && next.length >= state.length && !rest.trim() ? null : state;
 }
 

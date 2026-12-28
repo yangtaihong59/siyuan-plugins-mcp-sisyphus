@@ -56,6 +56,16 @@ const cases = [
         body: ['- ```text', '  ' + ial, '  ```', '', '后文'].join('\n'),
     },
     {
+        label: 'a complete formula on one line in an attributed list item',
+        kramdown: ['- ' + ial + '$$x$$', '  ' + reorderedIal, '- ' + ial + '下一项', reorderedIal].join('\n'),
+        body: '- $$x$$\n- 下一项',
+    },
+    {
+        label: 'triple-backtick inline code followed by an attribute line',
+        kramdown: ['- ' + ial + '```inline```', '  ' + reorderedIal, '- ' + ial + '下一项'].join('\n'),
+        body: '- ```inline```\n- 下一项',
+    },
+    {
         label: 'a quoted task list and a math fence',
         kramdown: [`> - [x] ${ial}检查`, `>   ${reorderedIal}`, '', '$$', ial, '$$', reorderedIal].join('\n'),
         body: ['> - [x] 检查', '', '$$', ial, '$$'].join('\n'),
