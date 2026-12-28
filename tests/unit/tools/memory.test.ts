@@ -7,6 +7,8 @@ import { listAllTools } from '@/mcp/tool-registry';
 import { createMockClient } from '../../helpers/mock-client';
 import { createMockPermissionManager } from '../../helpers/mock-permissions';
 import { parseResult } from '../../helpers/parse-result';
+import { measureApproxText } from '@/shared/token-estimate';
+import { orderedMemoryKernel } from '../../helpers/memory-kernel';
 
 const id = (n: number) => '20261220000000-' + String(n).padStart(7, '0');
 const notebookId = id(1);
@@ -63,9 +65,12 @@ it('executes scoped SQL for core, latest handoff and literal recall, then rechec
     db.exec('CREATE TABLE blocks (id TEXT PRIMARY KEY, root_id, box, path, type, content, updated, sort)');
     db.exec('CREATE TABLE refs (box, root_id, def_block_root_id)');
     const paths = new Map<string, string>();
+    const bodies = new Map<string, string>();
     function add(n: number, folder: number[], title: string, count = 1) {
         const path = '/' + [2, ...folder, n].map(id).join('/') + '.sy';
         paths.set(id(n), path);
+        const body = Array.from({length: count}, (_, i) => "O'Brien 发布 " + i).join('\n\n');
+        bodies.set(id(n), body);
         const insert = db.prepare('INSERT INTO blocks VALUES(?,?,?,?,?,?,?,?)');
         insert.run(id(n), id(n), notebookId, path, 'd', title, n, 0);
         for (let i = 0; i < count; i++) insert.run(id(n * 100 + i), id(n), notebookId, path, 'p', "O'Brien 发布 " + i, n, i);
@@ -84,6 +89,7 @@ it('executes scoped SQL for core, latest handoff and literal recall, then rechec
     const client = createMockClient({ request: async (endpoint: string, args: any) => {
         if (endpoint.endsWith('semanticSearchBlock')) return {blocks:[{id:id(1000)},{id:id(1200)},{id:id(1500)}]};
         if (endpoint === '/api/query/sql') return db.prepare(args.stmt).all();
+        if (endpoint === '/api/block/getBlockKramdown') return { id: args.id, kramdown: bodies.get(args.id) };
         expect(endpoint).toBe('/api/filetree/getPathByID');
         return { notebook: notebookId, path: args.id === id(3) ? '/' + id(2) + '/' + id(3) + '.sy' : paths.get(args.id) };
     } });
@@ -108,4 +114,62 @@ it('executes scoped SQL for core, latest handoff and literal recall, then rechec
     expect(await titles({ action: 'recall', project: 'A', query: 'decision' })).toEqual([]);
     expect(client.requestWrite).not.toHaveBeenCalled();
     db.close();
+});
+
+it('boots with headings and multiple paragraphs in kernel order', async () => {
+    const body = '先交代背景。\n\n## 决定\n\n接口统一走 v2。\n\n## 下一步\n\n补充测试。';
+    const {db, client, documentID} = orderedMemoryKernel(body);
+    try {
+        const result = await callMemoryTool(client, {action: 'boot'}, config.memory, createMockPermissionManager());
+        expect(parseResult(result)).toMatchObject({
+            items: [{documentID, excerpt: body}], truncated: false,
+        });
+    } finally { db.close(); }
+});
+
+it('omits kernel block metadata and preserves the same syntax in a code block', async () => {
+    const literal = '{: id="20261220000000-0000100"}';
+    const body = '## 决定\n\n' + '```text\n' + literal + '\n```';
+    const kramdown = body.replace('## 决定', '## 决定\n{: id="20261220000000-0000200" memo="inline metadata"}');
+    const {db, client} = orderedMemoryKernel(body, binding.core, kramdown);
+    try {
+        const result = await callMemoryTool(client, {action: 'boot'}, config.memory, createMockPermissionManager());
+        expect(parseResult(result)).toMatchObject({ items: [{excerpt: body}], truncated: false });
+    } finally { db.close(); }
+});
+
+it('uses the boot budget for a document prefix and reports omitted text', async () => {
+    const body = '## 决定\n\n' + '接口使用新版。'.repeat(1000) + '\n\n## 下一步';
+    const {db, client} = orderedMemoryKernel(body);
+    try {
+        const data = parseResult(await callMemoryTool(client, {action: 'boot'}, config.memory, createMockPermissionManager()));
+        expect(data.truncated).toBe(true);
+        expect(body.startsWith(data.items[0].excerpt)).toBe(true);
+        expect(data.items[0].excerpt.length).toBeGreaterThan(2800);
+        expect(measureApproxText(JSON.stringify(data)).approxTokens).toBeLessThanOrEqual(800);
+    } finally { db.close(); }
+});
+
+it('reports recall excerpts that omit surrounding blocks or start mid-block', async () => {
+    for (const body of ['## 其他\n\n这里有命中词。', '前'.repeat(200) + '命中词' + '后'.repeat(50)]) {
+        const {db, client} = orderedMemoryKernel(body);
+        try {
+            const result = await callMemoryTool(client, {action: 'recall', query: '命中词'}, config.memory, createMockPermissionManager());
+            const data = parseResult(result);
+            expect(data.items[0].excerpt).toContain('命中词');
+            expect(data.truncated).toBe(true);
+        } finally { db.close(); }
+    }
+});
+
+it('never reads boot bodies without notebook access or when the live path leaves the binding', async () => {
+    const {db, client, documentID, livePaths} = orderedMemoryKernel('不应读取。');
+    try {
+        const denied = await callMemoryTool(client, {action:'boot'}, config.memory, createMockPermissionManager({canRead: () => false}));
+        expect(denied.isError).toBe(true);
+        livePaths.set(documentID, '/' + [binding.rootId, binding.projects, documentID].join('/') + '.sy');
+        const moved = await callMemoryTool(client, {action:'boot'}, config.memory, createMockPermissionManager());
+        expect(parseResult(moved).items).toEqual([]);
+        expect(client.requestRead).not.toHaveBeenCalledWith('/api/block/getBlockKramdown', expect.anything(), expect.anything());
+    } finally { db.close(); }
 });
