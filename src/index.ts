@@ -93,7 +93,7 @@ export default class SiyuanMCP extends Plugin {
         if (lifetime !== this.lifetime) return;
         this.puppy.puppySettingsLoaded = true;
         if (this.layoutReady) {
-            this.puppy.mountPuppy();
+            setupUiFeature('Mascot', () => this.puppy.mountPuppy());
         }
         this.httpSettings = await loadPersistedHttpServerSettings(this);
         this.versionControl.versionControlSettings = await loadPersistedVersionControlSettings(this);
@@ -223,7 +223,7 @@ export default class SiyuanMCP extends Plugin {
         this.layoutReady = true;
         setupUiFeature('Annotation layout', () => this.noteReview.layoutReady());
         if (this.puppy.puppySettingsLoaded) {
-            this.puppy.mountPuppy();
+            setupUiFeature('Mascot', () => this.puppy.mountPuppy());
         }
         if (this.versionControl.versionControlSettingsLoaded) {
             setupUiFeature('Version control', () => this.versionControl.syncVersionControlFeature());

@@ -276,6 +276,7 @@ describe('HTTP settings sync', () => {
 
     it.each([
         ['annotation registration', 'noteReview', 'register'],
+        ['mascot', 'puppy', 'mountPuppy'],
         ['version control icon', 'versionControl', 'registerVersionControlIcon'],
         ['version control', 'versionControl', 'syncVersionControlFeature'],
         ['permission badges', 'permissionTree', 'syncPermissionTreeFeature'],
@@ -287,10 +288,39 @@ describe('HTTP settings sync', () => {
         vi.spyOn(HttpServerLauncher, 'resolveServerScriptPath').mockReturnValue('/mock/mcp-server.cjs');
         const start = vi.spyOn(HttpServerLauncher.prototype, 'start').mockResolvedValue(undefined);
 
+        // Exercise the load path where the layout arrives before settings.
+        plugin.onLayoutReady();
         await plugin.onload();
 
         expect(log).toHaveBeenCalledWith(expect.stringContaining('setup failed'), error);
         expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['annotation', 'noteReview', 'layoutReady'],
+        ['mascot', 'puppy', 'mountPuppy'],
+        ['version control', 'versionControl', 'syncVersionControlFeature'],
+        ['permission badges', 'permissionTree', 'syncPermissionTreeFeature'],
+    ])('completes the other layout setup when %s throws', async (_label, feature, method) => {
+        await plugin.onload();
+        const error = new Error('failed layout setup');
+        const components = plugin as any;
+        const methods = [
+            ['noteReview', 'layoutReady'],
+            ['puppy', 'mountPuppy'],
+            ['versionControl', 'syncVersionControlFeature'],
+            ['permissionTree', 'syncPermissionTreeFeature'],
+        ].map(([name, key]) => {
+            const setup = vi.spyOn(components[name], key);
+            if (name === feature && key === method) setup.mockImplementation(() => { throw error; });
+            return setup;
+        });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        plugin.onLayoutReady();
+
+        for (const setup of methods) expect(setup).toHaveBeenCalledTimes(1);
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('setup failed'), error);
     });
 
     it('starts HTTP when saving annotation preferences fails', async () => {
