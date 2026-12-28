@@ -461,17 +461,6 @@ function applyNestedConfig(config: ToolConfig, raw: Record<string, unknown>) {
     if (isRecord(raw.annotation) && typeof raw.annotation.allowReplacement === 'boolean') {
         config.annotation.allowReplacement = raw.annotation.allowReplacement;
     }
-    // Carry forward explicit restrictions from the original block review actions.
-    if (!isRecord(raw.annotation) && isRecord(raw.block)) {
-        if (raw.block.enabled === false) config.annotation.enabled = false;
-        if (isRecord(raw.block.actions)) {
-            if (raw.block.actions.review_list === false) config.annotation.actions.list = false;
-            if (raw.block.actions.review_reply === false) {
-                config.annotation.actions.update = false;
-                config.annotation.actions.reply = false;
-            }
-        }
-    }
     for (const category of TOOL_CATEGORIES) {
         const categoryValue = raw[category];
         if (!isRecord(categoryValue)) continue;

@@ -65,7 +65,7 @@ describe('API audit', () => {
         expect(model.permissionChanges).toHaveLength(11);
         expect(model.production).toHaveLength(38);
         expect(model.plugin.tools).toHaveLength(16);
-        expect(model.actions).toHaveLength(156);
+        expect(model.actions).toHaveLength(154);
         expect(model.backendLiterals.size).toBe(153);
         expect(model.validBackend).toHaveLength(152);
         expect(model.invalidBackend).toEqual(['/api/asset/setImageAlpha']);

@@ -31,6 +31,8 @@ Do not include the notebook name in the low-level hpath.
 
 ## Review submitted annotations
 
+Use the annotation tool to list submitted threads.
+
 ```text
 annotation(action="list", documentID="<doc-id>", state="pending")
 ```

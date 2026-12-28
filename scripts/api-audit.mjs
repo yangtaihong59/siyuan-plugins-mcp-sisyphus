@@ -21,7 +21,7 @@ const EXPECTED = Object.freeze({
     deprecated: 4,
     permissionChanges: 11,
     tools: 16,
-    actions: 156,
+    actions: 154,
     backendApiLiterals: 153,
     validBackendApiLiterals: 152,
     uiApiLiterals: 5,
@@ -457,10 +457,10 @@ function actionEndpointMap(plugin) {
         'document.remove': ['/api/filetree/removeDocByID', '/api/filetree/removeDoc'],
         'document.export_single_html': ['/api/block/getBlockDOM', '/api/attr/getBlockAttrs', '/api/file/getFile', '/api/system/getConf', '/api/file/readDir', '/api/file/putFile'],
         'document.move': ['/api/filetree/moveDocsByID', '/api/filetree/moveDocs'],
-        'memory.boot': ['/api/query/sql', '/api/filetree/getPathByID'],
+        'memory.boot': ['/api/query/sql', '/api/filetree/getPathByID', '/api/block/getBlockKramdown'],
         'memory.recall': ['/api/query/sql', '/api/filetree/getPathByID', '/api/search/semanticSearchBlock'],
         'memory.projects': [],
-        'memory.review': ['/api/query/sql', '/api/filetree/getPathByID', '/api/filetree/getHPathByID', '/api/filetree/getIDsByHPath'],
+        'memory.review': ['/api/query/sql', '/api/filetree/getPathByID', '/api/filetree/getHPathByID', '/api/filetree/getIDsByHPath', '/api/block/getBlockKramdown'],
         'memory.remember': ['/api/filetree/createDocWithMd', '/api/filetree/getPathByID', '/api/sqlite/flushTransaction', '/api/filetree/getHPathByID', '/api/filetree/getIDsByHPath'],
         'memory.summarize': ['/api/filetree/createDocWithMd', '/api/filetree/getPathByID', '/api/sqlite/flushTransaction', '/api/filetree/getHPathByID', '/api/filetree/getIDsByHPath'],
         'memory.update': ['/api/block/updateBlock', '/api/filetree/getPathByID', '/api/sqlite/flushTransaction', '/api/block/getBlockKramdown', '/api/query/sql'],
@@ -471,8 +471,6 @@ function actionEndpointMap(plugin) {
         'annotation.list': ['/api/attr/getBlockAttrs'],
         'annotation.update': ['/api/attr/getBlockAttrs', '/api/transactions'],
         'annotation.reply': ['/api/attr/getBlockAttrs', '/api/block/getBlockDOM', '/api/transactions'],
-        'block.review_list': ['/api/attr/getBlockAttrs'],
-        'block.review_reply': ['/api/attr/getBlockAttrs', '/api/block/getBlockDOM', '/api/transactions'],
         'block.set_fold_state': ['/api/block/foldBlock', '/api/block/unfoldBlock'],
         'block.add_to_daily_note': ['/api/block/appendDailyNoteBlock', '/api/block/prependDailyNoteBlock'],
         'av.get': ['/api/av/getAttributeView'],
@@ -757,7 +755,8 @@ function generatePlugin(model, existing = '') {
             const native = (NATIVE_OVERLAP[tool.name] ?? []).map((item) => `\`${item}\``).join('、') || '—';
             const notes = key === 'search.semantic' ? '数据外传/外部费用风险；最低 SiYuan v3.8.0'
                 : tool.name === 'extension' ? `动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 ${model.actions.length}`
-                    : endpoints.direct.length || endpoints.indirect.length || endpoints.fallback.length ? '业务端点；另经过权限/刷新/写安全/lifecycle 横切链' : '本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint';
+                    : tool.name === 'annotation' && action !== 'list' ? '业务端点；另经过权限/写安全/lifecycle 横切链；编辑器由思源事务更新'
+                        : endpoints.direct.length || endpoints.indirect.length || endpoints.fallback.length ? '业务端点；另经过权限/刷新/写安全/lifecycle 横切链' : '本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint';
             lines.push(`| \`${key}\` | ${formatEndpoints(endpoints.direct)} | ${formatEndpoints(endpoints.indirect)} | ${formatEndpoints(endpoints.fallback)} | \`${safety}\`${dangerous ? '；危险：协议确认' : ''} | ${native} | ${notes} |`);
         }
     }

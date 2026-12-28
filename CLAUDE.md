@@ -37,9 +37,9 @@ pnpm build  # 生产构建成功
 ```
 ### 项目结构
 完整且准确的目录说明、构建 target 与“已知结构债”见 `AGENTS.md`（唯一维护处，本文件不再重复）。要点：
-- 14 个聚合工具位于 `src/tools/<tool>/`（以 `src/tools/index.ts` 与 `src/core/config.ts` 的 `TOOL_CATEGORIES` 为准）
+- 16 个聚合工具位于 `src/tools/<tool>/`（以 `src/core/config.ts` 的 `TOOL_CATEGORIES` 为准）。`memory` 负责个人记忆和项目交接，默认关闭。批注动作由 `annotation` 提供。
 - MCP Server 入口 `src/mcp/server.ts`；内核托管端点 `src/kernel/`；MCP Apps 页面 `src/mcp-apps/`
-- UI 统一在 `src/ui/`；跨入口纯函数在 `src/shared/`
+- UI 统一在 `src/ui/`，桌面批注与阅读进度位于 `src/ui/review/`。跨入口纯函数在 `src/shared/`。
 
 ### 常用开发命令
 ```bash

@@ -18,6 +18,17 @@ describe('shared tool-config load policy', () => {
         expect(status.config.av.enabled).toBe(false);
     });
 
+    it('loads stored block settings with retired annotation actions', async () => {
+        const client = clientReading(async () => JSON.stringify({
+            block: { enabled: true, actions: { review_list: false, review_reply: false, append: false } },
+        }));
+        const loaded = await loadToolConfigForExecution(client);
+        expect(loaded.block.actions).not.toHaveProperty('review_list');
+        expect(loaded.block.actions).not.toHaveProperty('review_reply');
+        expect(loaded.block.actions.append).toBe(false);
+        expect(loaded.annotation).toEqual(buildDefaultToolConfig().annotation);
+    });
+
     it('keeps the last good config across an unreadable or corrupt file', async () => {
         const previous = buildDefaultToolConfig();
         previous.block.enabled = false;

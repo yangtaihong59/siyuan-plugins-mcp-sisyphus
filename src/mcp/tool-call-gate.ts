@@ -165,16 +165,9 @@ export function planToolCall(
     const action = String(args.action ?? '');
     if (!isActionEnabled(target, action)) return { kind: 'rejected', result: createDisabledActionResult(name, action) };
 
-    // Older clients call block.review_*; the annotation switches also govern those entry points.
-    if (category === 'block' && (action === 'review_list' || action === 'review_reply')) {
-        if (!config.annotation.enabled) return { kind: 'rejected', result: createDisabledToolResult('annotation') };
-        const alias = action === 'review_list' ? 'list' : 'reply';
-        if (!config.annotation.actions[alias]) return { kind: 'rejected', result: createDisabledActionResult('annotation', alias) };
-    }
-
     // Empty text is also a replacement (deletion). Reject the entire request
     // before preflight or commit so the thread stays pending for a new reply.
-    if (((category === 'annotation' && action === 'reply') || (category === 'block' && action === 'review_reply'))
+    if (category === 'annotation' && action === 'reply'
         && config.annotation.allowReplacement === false && args.replacement !== undefined) {
         return { kind: 'rejected', result: createDisabledActionResult('annotation', 'reply',
             'Text replacement is disabled for annotation replies. Omit replacement to send a reply without editing the note.') };

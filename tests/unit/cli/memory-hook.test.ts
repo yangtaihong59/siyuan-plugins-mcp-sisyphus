@@ -42,3 +42,17 @@ it('supports common startup before a project is bound and never writes a global 
     expect(result.hookSpecificOutput?.additionalContext).toContain('先看结论');
     expect(planMemoryHook({hook_event_name:'Stop',last_assistant_message:'已完成测试'},'')).toEqual([]);
 });
+
+it('exposes titles and truncation in the startup hook context', async () => {
+    const documentID = '20261220000000-0000010';
+    const invoke = vi.fn().mockResolvedValue({
+        items: [{source: 'core', documentID, title: '长期偏好', excerpt: ''}],
+        truncated: true,
+    });
+    const result = await processMemoryHook({hook_event_name: 'SessionStart'}, '', invoke);
+    const [, context] = result.hookSpecificOutput!.additionalContext.split('\n');
+    expect(JSON.parse(context)).toEqual({
+        items: [{source: 'core', documentID, title: '长期偏好', excerpt: ''}],
+        truncated: true,
+    });
+});

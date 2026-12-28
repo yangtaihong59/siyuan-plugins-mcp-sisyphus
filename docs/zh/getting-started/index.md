@@ -63,6 +63,8 @@ SEP-2640 仍是草案扩展，但在 HTTP 与 stdio 传输中均默认开启，�
 
 ## 下一步
 
+已有笔记本默认只读。要让 AI 写入，请先在插件设置的「权限管理」中将该笔记本设为「读写不可删除」（`rw`）。
+
 配置完成后，前往 [常见任务](../reference/common-tasks.md) 页面尝试 MCP/CLI 快速示例。
 
 ## DSH（DeepSeek Harness）

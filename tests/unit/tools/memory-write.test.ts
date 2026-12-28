@@ -41,8 +41,8 @@ function fixture() {
                 case 'getDocInfo': return {name:'doc'+n};
                 case 'listDocsByPath': return {files:[]};
                 case 'sql':
-                    if (args.stmt.includes('FROM blocks d JOIN') && args.stmt.includes(id(9)) && parents.get(20) === 9)
-                        return [{id:id(40),root_id:id(20),title:createdTitle,excerpt:content.get(20)}];
+                    if (args.stmt.includes('FROM blocks d') && args.stmt.includes(id(9)) && parents.get(20) === 9)
+                        return [{id:id(20),title:createdTitle}];
                     if (args.stmt.startsWith('SELECT updated, hash')) return [{updated:'20261220121212',hash:'rev2'}];
                     return args.stmt.includes(id(30)) ? [{id:id(30)}] : [];
                 case 'flushTransaction': return null;

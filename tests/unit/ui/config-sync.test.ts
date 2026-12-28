@@ -212,11 +212,11 @@ describe('setting and mcp config stay behaviorally aligned', () => {
             .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
             .join('\n');
 
-        expect(source).toContain('this.permissionTree.syncPermissionTreeFeature();');
+        expect(source).toContain('this.permissionTree.syncPermissionTreeFeature()');
         expect(source).toContain('eventBus.on("ws-main", this.handlePermissionTreeWebSocket as any)');
         expect(source).toContain('event?.detail?.cmd === "reloadFiletree"');
         expect(source).toContain('clearPermissionTreeIndicators(document)');
-        expect(source).toContain('this.permissionTree.disablePermissionTreeFeature();');
+        expect(source).toContain('this.permissionTree.disablePermissionTreeFeature()');
         expect(source).toContain('handlePermissionTreeBadgeClick');
         expect(source).toContain('getNextNotebookPermission(currentPermission)');
         expect(source).toContain('event.stopImmediatePropagation()');

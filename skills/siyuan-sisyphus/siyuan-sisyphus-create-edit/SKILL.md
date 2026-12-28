@@ -33,6 +33,8 @@ Do not include the notebook name in the low-level hpath.
 
 ## Review submitted annotations
 
+Use the annotation tool to list submitted threads.
+
 ```bash
 siyuan-sisyphus annotation list --document-id '<doc-id>' --state 'pending' --json
 ```

@@ -19,6 +19,8 @@ type Snapshot = {
 export class FeatureSettings {
     private channel?: BroadcastChannel;
     private revision = 0;
+    private started = false;
+    private starting?: Promise<void>;
     private current?: ReviewState;
     private readonly subscribers = new Set<(snapshot: Snapshot) => void>();
 
@@ -26,14 +28,27 @@ export class FeatureSettings {
         private applyOthers: (value: Snapshot) => void) {}
 
     async start(ai: AnnotationConfig) {
+        this.started = true;
         const revision = ++this.revision;
-        const preferences = await loadReviewPreferences(this.plugin, ai.enabled);
-        if (revision !== this.revision) return;
-        this.apply(resolveReview(preferences, ai));
-        if (typeof window.BroadcastChannel === 'function') {
-            this.channel?.close();
-            this.channel = new window.BroadcastChannel(this.plugin.name + '-features');
-            this.channel.onmessage = () => void this.reload();
+        try {
+            if (!this.channel && typeof window.BroadcastChannel === 'function') {
+                this.channel = new window.BroadcastChannel(this.plugin.name + '-features');
+                this.channel.onmessage = () => void this.reload();
+            }
+        } catch (error) {
+            console.warn('[Sisyphus] Failed to open the feature settings channel', error);
+        }
+
+        // Publish the startup promise before the first read can trigger a sync callback.
+        const starting = Promise.resolve().then(async () => {
+            const preferences = await loadReviewPreferences(this.plugin, ai.enabled);
+            if (revision === this.revision) this.apply(resolveReview(preferences, ai));
+        });
+        this.starting = starting;
+        try {
+            await starting;
+        } finally {
+            if (this.starting === starting) this.starting = undefined;
         }
     }
 
@@ -51,14 +66,19 @@ export class FeatureSettings {
     }
 
     changed(preferences?: ReviewPreferences, ai?: AnnotationConfig) {
-        if (!this.current) return;
+        if (!this.started || (!this.current && (!preferences || !ai))) return;
         ++this.revision;
         if (preferences && ai) this.apply(resolveReview(preferences, ai));
         this.channel?.postMessage('changed');
     }
 
     async reload() {
-        if (!this.current) return;
+        if (!this.started) return;
+        if (this.starting) {
+            const revision = this.revision;
+            await this.starting.catch(() => undefined);
+            if (!this.started || revision !== this.revision) return;
+        }
         const revision = ++this.revision;
         try {
             const [config, puppy, version, tree] = await Promise.all([loadPersistedToolConfig(this.plugin),
@@ -75,11 +95,20 @@ export class FeatureSettings {
     }
 
     dispose() {
-        this.channel?.close();
-        this.channel = undefined;
-        this.subscribers.clear();
+        this.started = false;
+        this.starting = undefined;
         ++this.revision;
         this.current = undefined;
-        this.review.unregister();
+        this.subscribers.clear();
+        const channel = this.channel;
+        this.channel = undefined;
+        try {
+            if (channel) {
+                channel.onmessage = null;
+                channel.close();
+            }
+        } finally {
+            this.review.unregister();
+        }
     }
 }

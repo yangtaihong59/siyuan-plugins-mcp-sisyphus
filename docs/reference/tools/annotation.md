@@ -22,7 +22,7 @@ Open **Sisyphus → Features** and click a module name to expand its settings. C
 | Allow replies without edits to the passage | Under MCP annotation tools, keep Read and Reply on. Turn off Replace quoted text in replies. Disable Update comments as well to prevent changes to the comment itself. |
 | Annotate manually | Keep Note annotations on. Turn off MCP annotation tools. |
 
-Desktop review is independent of AI access. MCP annotation tools share settings with **Tool Settings** and cover the legacy aliases `block.review_list` and `block.review_reply`. If replacement is off, the entire request is rejected when it contains `replacement`. Omit that field to reply. Other tools retain their own switches and notebook permissions.
+Desktop review is independent of AI access. MCP annotation tools share settings with **Tool Settings**. If replacement is off, the entire request is rejected when it contains `replacement`. Omit that field to reply. Other tools retain their own switches and notebook permissions.
 
 ## Annotate, submit and compare
 
@@ -31,6 +31,8 @@ Select text in the desktop editor. Release the mouse and click **Annotate** besi
 Selections can span paragraphs, headings, quotations, and lists. You can also annotate document titles, table cells, code, formulas, and image captions. A selection spanning blocks produces one card. `annotation.list` includes the combined `quote` and each text range in `segments`. For annotations with `segments` or `formatted: true`, reply without `replacement` to preserve the original structure.
 
 Use `annotation.list` with the document root's `documentID`. For each pending annotation, pass its `documentID`, paragraph `id`, `reviewId`, and `round` to `annotation.reply` with a `reply`. An optional plain-text `replacement` edits only the quote. Notebook permissions and normal write preflight apply. The reply and its edit share one transaction.
+
+Open editors in SiYuan 3.8.12 apply annotation replies and comment revisions in place. If the cursor is in the paragraph AI replaces, it may jump to the start of that paragraph as the change arrives. Characters typed within roughly 150 ms of the write may be lost.
 
 Paragraphs edited in the latest submitted round carry a small **Edited this round · Compare** marker. Click it to view deletions and additions in place, then click **Collapse** to resume reading. The button in the AI reply and the button at the paragraph share the same expanded state. When several rounds exist, select a round in the margin to filter both the cards and markers. Copied AI instructions include the selected round ID. A reply without a text change adds no marker. The **Compare** action on an earlier reply opens that round at the paragraph. If the paragraph has since changed, the recorded comparison appears below the current text. Accept the reply to close the thread or request another revision and submit the next round. If the source changes, select fresh text in the same paragraph to re-anchor the thread.
 

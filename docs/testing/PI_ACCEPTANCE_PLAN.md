@@ -47,7 +47,7 @@
 
 ## 4. 工具与 action 覆盖口径
 
-当前计划为 14 类工具、138 个静态 action 规划 59 个场景。计数由检查器重算，文中的快照不能替代运行时清单。详细用例、层级、开放条件和结果判据见场景 JSON。
+当前计划为 16 类工具、154 个静态 action 规划 61 个场景。计数由检查器重算，文中的快照不能替代运行时清单。详细用例、层级、开放条件和结果判据见场景 JSON。
 
 | 工具 | 默认验收主线 | 额外开放条件 |
 | --- | --- | --- |
@@ -74,7 +74,7 @@
 
 默认安全范围内，feedback 不会有真实正向提交，因此不能报告“14/14 工具功能全通过”。标准档目标为至少 12/14 工具有正向证据、可隔离静态 action 正向覆盖达到 70%；发布档目标为可隔离 action 的 90% 且所有变更动作完成正/负向。它们是验收目标，当前不是已达到的成绩。分母同时展示全量 action、可执行 action、禁用/缺条件/排除项，不能通过移出分母掩盖缺口。
 
-动态 extension action 和 `flashcard_review_session` / `timeline_app` / `mascot_shop_app` 等 launcher 从真实 tools/list 另建清单，不能混入静态 138 的比例。
+动态 extension action 和 `flashcard_review_session` / `timeline_app` / `mascot_shop_app` 等 launcher 从真实 tools/list 另建清单，不能混入静态 action 的覆盖率。
 
 ## 5. 必测交叉维度
 

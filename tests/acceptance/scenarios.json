@@ -174,7 +174,7 @@
       "title": "选区批注、AI 改写与逐条审阅",
       "minimumTier": "standard",
       "gate": "isolated",
-      "actions": ["annotation.list", "annotation.update", "annotation.reply", "block.review_list", "block.review_reply"],
+      "actions": ["annotation.list", "annotation.update", "annotation.reply"],
       "oracle": "提交后可读取目标引文，回复与实际修改同事务保存；过期原文拒绝写入，追问保留历史",
       "implementation": "planned"
     },

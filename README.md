@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  An MCP server and CLI for SiYuan: 16 aggregate tools, notebook-level permissions,<br>
-  strict safe writes, a Git-like document timeline and interactive MCP Apps.
+  An MCP server and CLI for SiYuan with 16 aggregate tools. 15 are on by default, and Personal Memory is opt-in.<br>
+  Includes notebook-level permissions, strict safe writes, a Git-like document timeline and interactive MCP Apps.
 </p>
 
 <p align="center">
@@ -47,7 +47,8 @@ Want suggestions first? Turn off text replacement under **Features → MCP annot
 - **Notebook-level permissions.** Every notebook is `none`, `r`, `rw` or `rwd`, and risky actions such as delete, move and replace have their own switches.
 - **Strict safe writes.** A write is checked against the target's current-state hash, committed once and read back. Nothing is retried blindly.
 - **A document timeline for AI edits.** Take a node before the agent starts, compare it with the current document, and roll back the whole document or a single block.
-- **Small context, broad coverage.** More than 100 SiYuan capabilities sit behind 15 action-routed tools. Detailed help and Skills load only when needed.
+- **Small context, broad coverage.** More than 100 SiYuan capabilities sit behind 16 tools. 15 are enabled by default, and Personal Memory is opt-in. Detailed help and Skills load on demand.
+- **Personal memory across sessions.** Choose a notebook and enable **Personal memory** in the plugin settings. Use it to recall preferences and the latest project handoff. Under **Automatic capture and session continuity**, copy the Claude Code hook configuration for CLI v0.4.0’s `siyuan-sisyphus memory-hook`. [Personal memory guide](./docs/reference/tools/memory.md)
 - **Human-readable paths.** `fs` works with paths like `/Notebook/Project/Note`, so agents do not need to know block IDs or the document tree.
 - **MCP Apps.** Flashcard review, the document timeline and the mascot shop open inside the conversation, and the user makes the final click.
 - **The official MCP ecosystem.** `extension` bridges SiYuan's official `/mcp`, so tools registered by other plugins appear in the same session.
@@ -58,6 +59,7 @@ Want suggestions first? Turn off text replacement under **Features → MCP annot
 1. Install **SiYuan Sisyphus** from the SiYuan marketplace. The plugin runs on SiYuan 2.9.0+; the official MCP bridge and the kernel endpoint need SiYuan 3.7.0+.
 2. Open the plugin settings, go to **Connection Config → MCP Connection**, pick your client and transport, then copy the generated config. Presets cover Claude Code, Claude Desktop, Codex CLI, Antigravity, Gemini CLI, Qwen Code, Kimi Code, OpenCode, VS Code, Windsurf, Trae, Cline, Roo Code, Zed, Cursor, Cherry Studio, CC Switch and DSH.
 3. Start with a read-only request such as *"List my SiYuan notebooks"*.
+4. Existing notebooks are read-only by default. Before asking AI to write to one, set that notebook to **Read/Write (No Delete)** (`rw`) under **Permissions** in the plugin settings.
 
 <p align="center">
   <img src="./assets/readme/connect.webp" width="820" alt="Connection settings: choose a client and a transport, then copy the generated MCP configuration">

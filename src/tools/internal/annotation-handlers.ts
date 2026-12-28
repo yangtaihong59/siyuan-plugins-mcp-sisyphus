@@ -7,7 +7,6 @@ import { locateReviewAnchor, replacedParagraph, reviewAttrs, type ReviewThread }
 import { ensurePermissionForDocumentId } from './context';
 import type { ToolActionHandler } from './define-tool';
 import { createJsonResult, createWriteSuccessResult } from './shared';
-import { applyUiRefresh } from './ui-refresh';
 import { AnnotationListSchema, AnnotationReplySchema, AnnotationUpdateSchema } from './annotation-schemas';
 
 type Element = DefaultTreeAdapterTypes.Element;
@@ -24,8 +23,7 @@ export function editableReviewParagraph(dom: string, id: string) {
 }
 
 export const listAnnotations: ToolActionHandler = async ({client, permMgr, rawArgs}) => {
-    const legacy = rawArgs.action === 'review_list';
-    const {documentID, state, round} = AnnotationListSchema.parse(legacy ? {action: 'list', documentID: rawArgs.documentID} : rawArgs);
+    const {documentID, state, round} = AnnotationListSchema.parse(rawArgs);
     const access = await ensurePermissionForDocumentId(client, permMgr, documentID, 'read');
     if (access.denied) return access.denied;
     if (access.context.documentId !== documentID) throw new Error('documentID must identify the document root.');
@@ -41,12 +39,12 @@ export const listAnnotations: ToolActionHandler = async ({client, permMgr, rawAr
         if (status !== state) return [];
         return [{id: thread.blockID, reviewId: thread.id, ...turn, history: thread.turns.slice(0, index)}];
     });
-    return createJsonResult(legacy ? {documentID, pending: items} : {documentID, state, annotations: items});
+    return createJsonResult({documentID, state, annotations: items});
 };
 
 export const writeAnnotation: ToolActionHandler = async ({client, permMgr, rawArgs}) => {
     const input = rawArgs.action === 'update' ? AnnotationUpdateSchema.parse(rawArgs)
-        : AnnotationReplySchema.parse(rawArgs.action === 'review_reply' ? {...rawArgs, action: 'reply'} : rawArgs);
+        : AnnotationReplySchema.parse(rawArgs);
     const {id, documentID, reviewId, round} = input;
     const access = await ensurePermissionForDocumentId(client, permMgr, id, 'write');
     if (access.denied) return access.denied;
@@ -87,5 +85,6 @@ export const writeAnnotation: ToolActionHandler = async ({client, permMgr, rawAr
     } catch (error) {
         throw new WriteOutcomeUnknownError('/api/transactions', error);
     }
-    return applyUiRefresh(client, createWriteSuccessResult({ id, reviewId, round }), [{ type: 'reloadProtyle', id: documentID }]);
+    // SiYuan pushes the transaction to open editors. Reloading the document can interrupt typing.
+    return createWriteSuccessResult({ id, reviewId, round });
 };

@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  思源笔记的 MCP 服务与 CLI：16 个聚合工具、笔记本级权限、<br>
-  严格安全写入、类 Git 文档时间线与 MCP Apps 交互界面。
+  思源笔记的 MCP 服务与 CLI 提供 16 个聚合工具，默认开启 15 个，个人记忆按需开启。<br>
+  支持笔记本级权限、严格安全写入、类 Git 文档时间线与 MCP Apps 交互界面。
 </p>
 
 <p align="center">
@@ -47,7 +47,8 @@
 - **笔记本级权限**：每个笔记本可设为 `none`、`r`、`rw` 或 `rwd`，删除、移动、替换等高风险动作另有独立开关。
 - **严格安全写入**：写入前校验目标的当前状态哈希，只提交一次并读回确认，不做盲目重试。
 - **为 AI 改动准备的文档时间线**：AI 动手前先建节点，随时与当前文档对比，可回退整篇文档或单个块。
-- **低上下文、广覆盖**：100 多项思源能力收敛为 15 个按 action 路由的工具，详细帮助和 Skill 按需加载。
+- **低上下文、广覆盖**：100 多项思源能力归入 16 个工具，默认开启 15 个，个人记忆按需开启。详细帮助和 Skill 按需加载。
+- **跨会话的个人记忆**：在插件设置的「个人记忆」选择笔记本并启用，可在新会话读取偏好和最近的项目交接。展开「自动提取与会话接续」，可复制适用于 CLI v0.4.0 的 Claude Code 钩子配置，运行 `siyuan-sisyphus memory-hook`。[个人记忆指南](./docs/zh/reference/tools/memory.md)
 - **人类可读路径**：`fs` 支持 `/笔记本/项目/文档` 这样的路径，AI 不必理解块 ID 和文档树。
 - **MCP Apps**：闪卡复习、文档时间线和猫猫商店直接在对话里打开，最后一步由用户亲手完成。
 - **接入官方 MCP 生态**：`extension` 桥接思源官方 `/mcp`，其他插件注册的 Tool 会出现在同一个连接里。
@@ -58,6 +59,7 @@
 1. 从思源集市安装 **SiYuan Sisyphus**。插件支持思源 2.9.0+；官方 MCP 桥接和内核端点需要思源 3.7.0+。
 2. 打开插件设置，进入 **连接配置 → MCP 连接**，选择客户端和连接方式，复制生成的配置。内置 Claude Code、Claude Desktop、Codex CLI、Antigravity、Gemini CLI、Qwen Code、Kimi Code、OpenCode、VS Code、Windsurf、Trae、Cline、Roo Code、Zed、Cursor、Cherry Studio、CC Switch 和 DSH 等预设。
 3. 先让 AI 执行一个只读请求，例如“列出我的思源笔记本”。
+4. 已有笔记本默认只读。要让 AI 写入，请先在插件设置的「权限管理」中将该笔记本设为「读写不可删除」（`rw`）。
 
 <p align="center">
   <img src="./assets/readme/connect_zh_CN.webp" width="820" alt="连接配置：选择客户端和连接方式，复制生成的 MCP 配置">
