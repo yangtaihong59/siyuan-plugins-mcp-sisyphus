@@ -371,6 +371,84 @@ describe('HTTP settings sync', () => {
         expect(register).toHaveBeenCalledTimes(1);
     });
 
+    function recordFeatureChannels() {
+        const channels: { onmessage: (() => void) | null; close: ReturnType<typeof vi.fn>; postMessage: ReturnType<typeof vi.fn> }[] = [];
+        Object.assign(window, { BroadcastChannel: class {
+            onmessage: (() => void) | null = null;
+            close = vi.fn();
+            postMessage = vi.fn();
+            constructor(readonly name: string) { channels.push(this); }
+        } });
+        return channels;
+    }
+
+    it('keeps cross-window synchronization when a reload arrives during startup', async () => {
+        const channels = recordFeatureChannels();
+        let resolvePreferences!: (value: unknown) => void;
+        const firstRead = new Promise<unknown>(resolve => { resolvePreferences = resolve; });
+        let reads = 0;
+        let channelOpenedBeforeRead = false;
+        loadData.mockImplementation(async (name: string) => {
+            if (name !== 'reviewFeatures') return undefined;
+            if (++reads > 1) return normalizeReviewPreferences({notes: false});
+            channelOpenedBeforeRead = channels.length === 1;
+            return firstRead;
+        });
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+        const starting = plugin.featureSettings.start(buildDefaultToolConfig().annotation);
+        await vi.waitFor(() => expect(reads).toBe(1));
+        const reload = plugin.featureSettings.reload();
+        const readsBeforeStartupFinished = reads;
+        resolvePreferences(normalizeReviewPreferences({}));
+
+        await Promise.all([starting, reload]);
+
+        expect(channelOpenedBeforeRead).toBe(true);
+        expect(readsBeforeStartupFinished).toBe(1);
+        expect(channels).toHaveLength(1);
+        expect(register).toHaveBeenNthCalledWith(1, expect.objectContaining({notes: true}));
+        expect(register).toHaveBeenLastCalledWith(expect.objectContaining({notes: false}));
+        plugin.featureSettings.dispose();
+        expect(channels[0].close).toHaveBeenCalledTimes(1);
+        expect(channels[0].onmessage).toBeNull();
+    });
+
+    it('recovers through a cross-window message after startup preference loading fails', async () => {
+        const channels = recordFeatureChannels();
+        loadData.mockRejectedValue(new Error('preferences unavailable'));
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+        await expect(plugin.featureSettings.start(buildDefaultToolConfig().annotation)).rejects.toThrow('preferences unavailable');
+
+        expect(channels).toHaveLength(1);
+        loadData.mockResolvedValue(normalizeReviewPreferences({notes: false}));
+        channels[0].onmessage!();
+        await vi.waitFor(() => expect(register).toHaveBeenCalledWith(expect.objectContaining({notes: false})));
+
+        await plugin.onunload();
+        expect(channels[0].close).toHaveBeenCalledTimes(1);
+        expect(channels[0].onmessage).toBeNull();
+    });
+
+    it('closes the channel when unloading with a startup read and reload pending', async () => {
+        const channels = recordFeatureChannels();
+        let resolvePreferences!: (value: unknown) => void;
+        const pending = new Promise<unknown>(resolve => { resolvePreferences = resolve; });
+        loadData.mockImplementation(async (name: string) => name === 'reviewFeatures' ? pending : undefined);
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+        const starting = plugin.featureSettings.start(buildDefaultToolConfig().annotation);
+        await vi.waitFor(() => expect(loadData).toHaveBeenCalledWith('reviewFeatures'));
+        const reload = plugin.featureSettings.reload();
+        await plugin.onunload();
+        resolvePreferences(normalizeReviewPreferences({}));
+        await Promise.all([starting, reload]);
+
+        expect(channels).toHaveLength(1);
+        expect(channels[0].close).toHaveBeenCalledTimes(1);
+        expect(channels[0].onmessage).toBeNull();
+        expect(loadData.mock.calls.filter(([name]) => name === 'reviewFeatures')).toHaveLength(1);
+        expect(register).not.toHaveBeenCalled();
+    });
+
     it('refreshes the dock and open settings from sync without restarting the worker or losing local changes', async () => {
         const stored: Record<string, unknown> = {};
         loadData.mockImplementation(async name => stored[name]);
