@@ -1,3 +1,4 @@
+import { stripKramdownBlockAttributes, updateMarkdownFence } from '../../shared/kramdown-attributes';
 import type { ExactReplaceEdit, ExactReplaceSummary } from './replace';
 import { countOccurrences, escapeRegExp } from '../../shared/text';
 
@@ -47,14 +48,7 @@ const VOID_TAG_PATTERN = /^<\s*(?:area|base|br|col|embed|hr|img|input|link|meta|
 const ZERO_WIDTH_CHAR_PATTERN = /[\u200B\u200C\u200D\u2060\uFEFF]/;
 const ZERO_WIDTH_CHARS_PATTERN = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
 const SINGLE_LIST_ITEM_LINE_PATTERN = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)(.*)$/;
-const FENCE_LINE_PATTERN = /^(\s*(?:>\s*)*)(`{3,}|~{3,}|\$\$).*$/;
-const STANDALONE_IAL_LINE_PATTERN = /^\s*\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*$/;
-const INLINE_LIST_ITEM_IAL_PATTERN = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*/;
-const QUOTED_STANDALONE_IAL_LINE_PATTERN = /^(\s*(?:>\s*)+)\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*$/;
-const EMPTY_LIST_ITEM_IAL_LINE_PATTERN = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*$/;
-const QUOTED_INLINE_LIST_ITEM_IAL_PATTERN = /^(\s*(?:>\s*)+(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*/;
-const QUOTED_EMPTY_LIST_ITEM_IAL_PATTERN = /^(\s*(?:>\s*)+(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)\{:\s*(?=[^}]*\bid\s*=)[^}]*\}\s*$/;
-const QUOTE_BLANK_LINE_PATTERN = /^\s*(?:>\s*)+$/;
+
 
 export const SIYUAN_BLOCK_LINK_HINT = 'siyuan://blocks Markdown links are allowed, but SiYuan treats them as mentions, not backlinks. Use ((id \'完整标题\')) when you need a real backlink.';
 export const FOOTNOTE_REFERENCE_HINT = 'Footnote-style references like [^1] are allowed, but they create footnotes or note markers, not SiYuan backlinks. Use ((id \'完整标题\')) when you need a real backlink.';
@@ -171,89 +165,13 @@ function normalizeMarkdownTagsFromHtml(kramdown: string): string {
     });
 }
 
-function updateFenceState(line: string, state: { marker: string; length: number } | null): { marker: string; length: number } | null {
-    const match = line.match(FENCE_LINE_PATTERN);
-    if (!match) return state;
-    const fence = match[2];
-    if (!fence) return state;
-    const marker = fence[0];
-    const length = fence.length;
-    if (!state) return { marker, length };
-    return marker === state.marker && length >= state.length ? null : state;
-}
-
-function stripListItemIalMarkers(markdown: string, blockType?: string): string {
-    if (blockType !== 'l') return markdown.trimEnd();
-
-    const lines: string[] = [];
-    let fenceState: { marker: string; length: number } | null = null;
-
-    for (const rawLine of markdown.split(/\r?\n/)) {
-        const wasInFence = fenceState !== null;
-        fenceState = updateFenceState(rawLine, fenceState);
-        const isFenceBoundary = wasInFence !== (fenceState !== null);
-
-        if (wasInFence || isFenceBoundary) {
-            lines.push(rawLine);
-            continue;
-        }
-
-        const line = rawLine.replace(INLINE_LIST_ITEM_IAL_PATTERN, '$1');
-        if (STANDALONE_IAL_LINE_PATTERN.test(line)) continue;
-        lines.push(line);
-    }
-
-    return lines.join('\n').trimEnd();
-}
-
-function stripContainerIalLines(markdown: string, blockType?: string): string {
-    if (blockType !== 'b' && blockType !== 'callout' && blockType !== 's') return markdown.trimEnd();
-
-    const lines: string[] = [];
-    let fenceState: { marker: string; length: number } | null = null;
-    let droppedQuotedIal = false;
-
-    for (const rawLine of markdown.split(/\r?\n/)) {
-        const wasInFence = fenceState !== null;
-        fenceState = updateFenceState(rawLine, fenceState);
-        const isFenceBoundary = wasInFence !== (fenceState !== null);
-
-        if (wasInFence || isFenceBoundary) {
-            lines.push(rawLine);
-            continue;
-        }
-
-        if (STANDALONE_IAL_LINE_PATTERN.test(rawLine)) {
-            droppedQuotedIal = false;
-            continue;
-        }
-        if (QUOTED_STANDALONE_IAL_LINE_PATTERN.test(rawLine)) {
-            droppedQuotedIal = true;
-            continue;
-        }
-        if (droppedQuotedIal && QUOTE_BLANK_LINE_PATTERN.test(rawLine)) {
-            continue;
-        }
-        if (EMPTY_LIST_ITEM_IAL_LINE_PATTERN.test(rawLine) || QUOTED_EMPTY_LIST_ITEM_IAL_PATTERN.test(rawLine)) {
-            droppedQuotedIal = false;
-            continue;
-        }
-        droppedQuotedIal = false;
-        lines.push(rawLine
-            .replace(INLINE_LIST_ITEM_IAL_PATTERN, '$1')
-            .replace(QUOTED_INLINE_LIST_ITEM_IAL_PATTERN, '$1'));
-    }
-
-    return lines.join('\n').trimEnd();
-}
-
 function stripZeroWidthOutsideFences(markdown: string): string {
     const lines: string[] = [];
     let fenceState: { marker: string; length: number } | null = null;
 
     for (const rawLine of markdown.split(/\r?\n/)) {
         const wasInFence = fenceState !== null;
-        fenceState = updateFenceState(rawLine, fenceState);
+        fenceState = updateMarkdownFence(rawLine, fenceState);
         const isFenceBoundary = wasInFence !== (fenceState !== null);
 
         lines.push(wasInFence || isFenceBoundary
@@ -269,7 +187,9 @@ export function toEditableMarkdownBlock(block: EditableMarkdownBlockInput): stri
     const normalizedInline = normalizeMarkdownTagsFromHtml(
         normalizeMarkdownBlockRefsFromHtml(parsed.content),
     );
-    return stripZeroWidthOutsideFences(stripContainerIalLines(stripListItemIalMarkers(normalizedInline, block.type), block.type));
+    const scope = block.type === 'l' ? 'list' :
+        block.type === 'b' || block.type === 'callout' || block.type === 's' ? 'container' : undefined;
+    return stripZeroWidthOutsideFences(scope ? stripKramdownBlockAttributes(normalizedInline, scope) : normalizedInline);
 }
 
 export function joinEditableMarkdownBlocks(blocks: EditableMarkdownBlockInput[]): string {
