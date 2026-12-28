@@ -1,3 +1,5 @@
+@use "./ui/review/editor-margin";
+
 .sisyphus-settings-dialog {
     .b3-dialog__header {
         display: none !important;
@@ -111,4 +113,109 @@
 .sisyphus-permission-tree-badge--implicit {
     border-style: dashed;
     opacity: 0.72;
+}
+
+// These labels normally open a native editor on click. Allow actual text
+// selection while the quick annotation feature is mounted.
+body:has(> .sisyphus-review-quick) .protyle-wysiwyg :is(.katex-html, .protyle-image-caption) {
+    &, * { user-select: text !important; }
+}
+
+.sisyphus-review-quick {
+    position: fixed;
+    z-index: 201;
+    padding: 4px 11px;
+    min-height: 26px;
+    border: 1px solid var(--b3-border-color);
+    border-radius: 6px;
+    color: var(--b3-theme-on-primary);
+    background: var(--b3-theme-primary);
+    box-shadow: var(--b3-point-shadow);
+    font: 500 13px/1.4 var(--b3-font-family);
+    cursor: pointer;
+}
+
+.sisyphus-review-links {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+}
+
+button.sisyphus-compare-toggle {
+    appearance: none;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid color-mix(in srgb, var(--b3-theme-on-background) 16%, transparent);
+    border-radius: 6px;
+    background: var(--b3-theme-background);
+    color: var(--b3-theme-on-background);
+    font: 500 12px/1 var(--b3-font-family, sans-serif);
+    white-space: nowrap;
+    cursor: pointer;
+    &::after {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: translateY(-1px) rotate(45deg);
+        opacity: .8;
+    }
+    &[aria-expanded=true] {
+        border-color: color-mix(in srgb, var(--b3-theme-primary) 45%, transparent);
+        background: color-mix(in srgb, var(--b3-theme-primary) 9%, var(--b3-theme-background));
+        &::after { transform: translateY(1px) rotate(225deg); }
+    }
+    &:hover { background: var(--b3-list-hover); }
+    &:focus-visible { outline: 2px solid var(--b3-theme-primary); outline-offset: 1px; }
+    .sisyphus-compare-caption:not([hidden]) {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding-inline-end: 7px;
+        border-inline-end: 1px solid var(--b3-border-color);
+        font-weight: 400;
+        color: var(--b3-theme-on-surface);
+        &::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--b3-theme-primary); }
+    }
+    .sisyphus-compare-words {
+        display: inline-grid;
+        text-align: center;
+        > span { grid-area: 1 / 1; }
+        > [aria-hidden=true] { visibility: hidden; }
+    }
+}
+
+.sisyphus-round-changes {
+    position: fixed;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+    .sisyphus-round-mark, .sisyphus-round-text { position: absolute; pointer-events: auto; }
+    .sisyphus-round-text { box-sizing: border-box; overflow-wrap: anywhere; user-select: text; }
+    .sisyphus-round-caption { color: var(--b3-theme-on-surface); font-size: 11px; }
+    .sisyphus-reread {
+        margin-inline-start: 8px;
+        color: var(--b3-theme-primary);
+        background: transparent;
+        font: 500 12px/22px var(--b3-font-family, sans-serif);
+        border: none;
+        border-radius: 5px;
+        padding: 0 6px;
+        cursor: pointer;
+        &:hover { background: var(--b3-list-hover); }
+    }
+    del, ins { border-radius: 2px; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    del { color: var(--b3-card-error-color); background: var(--b3-card-error-background); text-decoration: line-through; }
+    ins { color: var(--b3-card-success-color); background: var(--b3-card-success-background); text-decoration: underline; }
+    [data-review-thread] { cursor: pointer; }
 }

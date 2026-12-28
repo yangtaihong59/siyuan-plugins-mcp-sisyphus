@@ -14,6 +14,7 @@ import { MCP_INITIAL_COST_PATH, type McpInitialTokenCost } from '../core/analyti
 
 export function measureMcpInitialTokenCost(config: ToolConfig, tools: unknown[]): McpInitialTokenCost {
     const instructions = buildServerInstructions({
+        memory: config.memory,
         userRulesText: config.userRulesText,
         agentSiyuanMemoryText: config.agentSiyuanMemoryText,
         agentSiyuanMemoryUpdatedAt: config.agentSiyuanMemoryUpdatedAt,

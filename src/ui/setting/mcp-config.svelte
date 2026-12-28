@@ -42,6 +42,9 @@
     import PuppyPanel from "./mcp-config/PuppyPanel.svelte";
     import TelemetryPanel from "./mcp-config/TelemetryPanel.svelte";
     import ToolCategoriesPanel from "./mcp-config/ToolCategoriesPanel.svelte";
+    import MemoryPanel from "./mcp-config/MemoryPanel.svelte";
+    import FeaturesPanel from "./mcp-config/FeaturesPanel.svelte";
+    import { loadReviewPreferences, normalizeReviewPreferences, saveReviewPreferences, type ReviewFeature } from "../plugin/builtin-features";
     import McpAppsPanel from "./mcp-config/McpAppsPanel.svelte";
     import EmbeddingPanel from "./mcp-config/EmbeddingPanel.svelte";
     import UserRulesPanel from "./mcp-config/UserRulesPanel.svelte";
@@ -54,6 +57,7 @@
         ICON_SVGS,
         PERM_GROUP_KEY,
         TOOL_GROUP_KEY,
+        FEATURE_GROUP_KEY, MEMORY_GROUP_KEY,
         MCP_APPS_GROUP_KEY,
         EMBEDDING_GROUP_KEY,
         PUPPY_GROUP_KEY,
@@ -79,6 +83,8 @@
     const EMBEDDING_GROUP_LABEL = "Embedding Model";
 
     let config: ToolConfig = buildDefaultToolConfig();
+    let reviewPreferences = normalizeReviewPreferences({});
+    let featuresReady = false;
     let httpSettings: HttpServerSettings = buildDefaultHttpServerSettings();
     let puppySettings: PuppySettings = buildDefaultPuppySettings();
     let telemetryConfig: TelemetryConfig = buildDefaultTelemetryConfig();
@@ -114,12 +120,14 @@
         { id: HTTP_GROUP_KEY, label: httpGroupLabel, description: getLabel("settingsConnectionDesc", "Connect MCP clients or use the standalone CLI, then inspect the current service status."), iconSvg: ICON_SVGS.globe },
         { id: PERM_GROUP_KEY, label: permGroupLabel, description: getLabel("settingsPermissionsDesc", "Control which notebooks MCP clients can read, edit, or delete."), iconSvg: ICON_SVGS.lock },
         { id: TOOL_GROUP_KEY, label: toolGroupLabel, description: getLabel("settingsToolsDesc", "Choose the grouped tools and actions exposed to connected agents."), iconSvg: ICON_SVGS.folder },
+        { id: FEATURE_GROUP_KEY, label: getLabel("features_title", "Features"), description: getLabel("features_desc", "Control built-in features. Turning them off keeps your data and preferences."), iconSvg: ICON_SVGS.puzzle },
+        { id: MEMORY_GROUP_KEY, label: getLabel("memory_tool_title", "Personal memory"), description: getLabel("memory_intro", "Choose which notes AI can recall across conversations."), iconSvg: ICON_SVGS.memory },
         { id: EMBEDDING_GROUP_KEY, label: embeddingGroupLabel, description: getLabel("settingsEmbeddingDesc", "Configure SiYuan's native embedding model and manage the semantic-search index."), iconSvg: ICON_SVGS.brain },
         { id: MCP_APPS_GROUP_KEY, label: mcpAppsGroupLabel, description: getLabel("settingsMcpAppsDesc", "Control interactive MCP Apps and the actions performed manually inside them."), iconSvg: ICON_SVGS.layout },
         { id: PUPPY_GROUP_KEY, label: puppyGroupLabel, description: getLabel("settingsMascotDesc", "Adjust the on-screen mascot behavior and preview its appearance."), iconSvg: ICON_SVGS.paw },
         { id: ANALYTICS_GROUP_KEY, label: analyticsGroupLabel, description: getLabel("settingsAnalyticsDesc", "Review local usage patterns, activity trends, and tool statistics."), iconSvg: ICON_SVGS.barChart },
         { id: DEBUG_GROUP_KEY, label: debugGroupLabel, description: getLabel("settingsDebugDesc", "Manage safe-write behavior, runtime settings, diagnostics, and developer-oriented display options."), iconSvg: ICON_SVGS.bug },
-        { id: USER_RULES_GROUP_KEY, label: userRulesGroupLabel, description: getLabel("settingsRulesDesc", "Add durable instructions and workspace memory for connected agents."), iconSvg: ICON_SVGS.compass },
+        { id: USER_RULES_GROUP_KEY, label: userRulesGroupLabel, description: getLabel("settingsRulesDesc", "Set instructions for connected agents."), iconSvg: ICON_SVGS.compass },
         { id: FEEDBACK_GROUP_KEY, label: feedbackGroupLabel, description: getLabel("settingsFeedbackDesc", "Send problems, suggestions, or product experience directly to the developer."), iconSvg: ICON_SVGS.message },
     ] satisfies TabItem[];
 
@@ -167,12 +175,14 @@
     }
 
     onMount(async () => {
-        config = await loadPersistedToolConfig(plugin);
+        persistedConfig = config = await loadPersistedToolConfig(plugin);
         puppySettings = await loadPersistedPuppySettings(plugin);
         httpSettings = await loadPersistedHttpServerSettings(plugin);
         telemetryConfig = await loadPersistedTelemetryConfig(plugin);
         versionControlSettings = await loadPersistedVersionControlSettings(plugin);
         permissionDisplaySettings = await loadPersistedPermissionDisplaySettings(plugin);
+        reviewPreferences = await loadReviewPreferences(plugin, config.annotation.enabled);
+        featuresReady = true;
         if (config.extension.enabled) {
             await refreshExtensionTools();
         }
@@ -192,12 +202,22 @@
     });
 
     onMount(() => {
+        const unsubscribe = plugin.featureSettings?.subscribe(snapshot => {
+            persistedConfig = config = snapshot.config;
+            reviewPreferences = snapshot.preferences;
+            puppySettings = snapshot.puppy;
+            versionControlSettings = snapshot.version;
+            permissionDisplaySettings = snapshot.tree;
+        });
         const handlePermissionTreeChange = (event: Event) => {
             const detail = (event as CustomEvent<{ permissions?: unknown }>).detail;
             permissions = normalizeNotebookPermissions(detail?.permissions);
         };
         window.addEventListener(PERMISSION_TREE_CHANGED_EVENT, handlePermissionTreeChange);
-        return () => window.removeEventListener(PERMISSION_TREE_CHANGED_EVENT, handlePermissionTreeChange);
+        return () => {
+            unsubscribe?.();
+            window.removeEventListener(PERMISSION_TREE_CHANGED_EVENT, handlePermissionTreeChange);
+        };
     });
 
     function setCategoryEnabled(category: ToolCategory, enabled: boolean) {
@@ -242,16 +262,39 @@
         };
     }
 
-    async function persistPuppySettings() {
+    async function persistPuppySettings(next = puppySettings) {
         if (plugin) {
-            puppySettings = await savePersistedPuppySettings(puppySettings, plugin);
+            puppySettings = await savePersistedPuppySettings(next, plugin);
             plugin.updatePuppyTestSettings?.(puppySettings);
         }
     }
 
+    let pendingConfigWrite: Promise<void> = Promise.resolve();
+    let persistedConfig: ToolConfig;
+    async function verifyImportScope(ids: string[], writing: boolean) {
+        const fresh = normalizeToolConfig(await plugin?.loadData("mcpToolsConfig")).memory;
+        const current = normalizeNotebookPermissions(await plugin?.loadData("notebookPermissions"));
+        const target = fresh.binding?.notebookId;
+        if (!fresh.enabled || !target || !config.memory.enabled ||
+            JSON.stringify(fresh.binding) !== JSON.stringify(config.memory.binding) ||
+            [target,...ids].some(id => current[id] === 'none') ||
+            (writing && !['rw','rwd'].includes(current[target]))) throw new Error('importAccess');
+    }
     async function persistConfig() {
-        if (plugin) {
-            config = await savePersistedToolConfig(config, plugin);
+        if (!plugin) return;
+        const requested = config;
+        const write = pendingConfigWrite.then(async () => {
+            const saved = await savePersistedToolConfig(requested, plugin);
+            persistedConfig = saved;
+            if (requested === config) config = saved;
+            if (featuresReady) plugin.featureSettings?.changed(reviewPreferences, saved.annotation);
+        });
+        pendingConfigWrite = write.catch(() => {});
+        try { await write; }
+        catch (error) {
+            if (requested === config && persistedConfig) config = persistedConfig;
+            showMessage(String(error));
+            throw error;
         }
     }
 
@@ -262,9 +305,9 @@
         }
     }
 
-    async function persistPermissionDisplaySettings() {
+    async function persistPermissionDisplaySettings(next = permissionDisplaySettings) {
         if (plugin) {
-            permissionDisplaySettings = await savePersistedPermissionDisplaySettings(permissionDisplaySettings, plugin);
+            permissionDisplaySettings = await savePersistedPermissionDisplaySettings(next, plugin);
             plugin.updatePermissionDisplaySettings?.(permissionDisplaySettings);
         }
     }
@@ -275,19 +318,35 @@
         }
     }
 
-    async function persistVersionControlSettings() {
-        if (plugin) {
-            versionControlSettings = await savePersistedVersionControlSettings(versionControlSettings, plugin);
-            plugin.updateVersionControlSettings?.(versionControlSettings);
+    async function persistVersionControlSettings(next = versionControlSettings) {
+        if (plugin?.updateVersionControlSettings) {
+            await plugin.updateVersionControlSettings(next);
+            versionControlSettings = next;
+        } else if (plugin) {
+            versionControlSettings = await savePersistedVersionControlSettings(next, plugin);
         }
     }
 
     const onChanged = async (event: CustomEvent<ChangeEvent>) => {
         const { key, value } = event.detail;
 
+        if (key.startsWith("review__")) {
+            const id = key.slice("review__".length) as ReviewFeature;
+            const next = { ...reviewPreferences, [id]: Boolean(value) };
+            await saveReviewPreferences(plugin, next);
+            reviewPreferences = next;
+            plugin.featureSettings?.changed(next, config.annotation);
+            return;
+        }
+
+        if (key === "annotation__allowReplacement") {
+            config = { ...config, annotation: { ...config.annotation, allowReplacement: Boolean(value) } };
+            await persistConfig();
+            return;
+        }
+
         if (key === "puppy__visible") {
-            puppySettings = { ...puppySettings, visible: Boolean(value) };
-            await persistPuppySettings();
+            await persistPuppySettings({ ...puppySettings, visible: Boolean(value) });
             return;
         }
 
@@ -360,11 +419,7 @@
         }
 
         if (key === "permissionDisplay__showInFileTree") {
-            permissionDisplaySettings = {
-                ...permissionDisplaySettings,
-                showInFileTree: Boolean(value),
-            };
-            await persistPermissionDisplaySettings();
+            await persistPermissionDisplaySettings({ ...permissionDisplaySettings, showInFileTree: Boolean(value) });
             return;
         }
 
@@ -433,11 +488,7 @@
         }
 
         if (key === "versionControl__enabled") {
-            versionControlSettings = {
-                ...versionControlSettings,
-                enabled: Boolean(value),
-            };
-            await persistVersionControlSettings();
+            await persistVersionControlSettings({ ...versionControlSettings, enabled: Boolean(value) });
             return;
         }
 
@@ -447,7 +498,7 @@
             return;
         }
 
-        if (key.endsWith("__enabled")) {
+        if (key.endsWith("__enabled") && !key.startsWith("mcpApps__")) {
             const category = key.replace("__enabled", "") as ToolCategory;
             setCategoryEnabled(category, Boolean(value));
             await persistConfig();
@@ -614,6 +665,8 @@
         telemetryConfig = buildDefaultTelemetryConfig();
         versionControlSettings = buildDefaultVersionControlSettings();
         permissionDisplaySettings = buildDefaultPermissionDisplaySettings();
+        reviewPreferences = normalizeReviewPreferences({});
+        await saveReviewPreferences(plugin, reviewPreferences);
         await persistConfig();
         await persistPuppySettings();
         await persistTelemetryConfig();
@@ -668,6 +721,15 @@
                 {/if}
                 <HttpServerPanel {plugin} group={httpGroupLabel} display={focusGroup === HTTP_GROUP_KEY} bind:httpSettings {getLabel} />
                 <PermissionsPanel group={permGroupLabel} display={focusGroup === PERM_GROUP_KEY} {notebooks} {permissions} {permissionDisplaySettings} {permLoading} {getLabel} {onChanged} />
+                {#if focusGroup === MEMORY_GROUP_KEY && featuresReady && !permLoading}
+                    <MemoryPanel {verifyImportScope} onPermissions={() => focusGroup = PERM_GROUP_KEY} onTools={() => focusGroup = TOOL_GROUP_KEY} memory={config.memory} {notebooks} {permissions} {getLabel}
+                        save={async memory => { config = { ...config, memory }; await persistConfig(); }} />
+                {/if}
+                {#if focusGroup === FEATURE_GROUP_KEY && featuresReady}
+                    <FeaturesPanel preferences={reviewPreferences} ai={config.annotation}
+                        other={{version: versionControlSettings.enabled, puppy: puppySettings.visible, tree: permissionDisplaySettings.showInFileTree}}
+                        {getLabel} {onChanged} />
+                {/if}
                 <ToolCategoriesPanel
                     group={toolGroupLabel}
                     display={focusGroup === TOOL_GROUP_KEY}
@@ -691,6 +753,12 @@
                     {onChanged}
                 />
                 <DebugPanel group={debugGroupLabel} display={focusGroup === DEBUG_GROUP_KEY} {config} {puppySettings} {versionControlSettings} {getLabel} {onChanged} />
+                {#if focusGroup === MEMORY_GROUP_KEY}
+                    <details class="workspace-memory">
+                        <summary>{getLabel("memory_workspace", "Workspace summary · /AGENTS.md")}</summary>
+                        <UserRulesPanel group={MEMORY_GROUP_KEY} display workspaceOnly {config} {getLabel} {onChanged} />
+                    </details>
+                {/if}
                 <UserRulesPanel group={userRulesGroupLabel} display={focusGroup === USER_RULES_GROUP_KEY} {config} {getLabel} {onChanged} />
                 <FeedbackPanel group={feedbackGroupLabel} display={focusGroup === FEEDBACK_GROUP_KEY} {plugin} {getLabel} />
             </div>
@@ -699,6 +767,12 @@
 </div>
 
 <style lang="scss">
+    .workspace-memory {
+        margin: 18px 0;
+        max-width: var(--mcp-config-content-max-width);
+        border-top: 1px solid var(--mcp-config-border);
+        summary { padding: 16px 0; cursor: pointer; font-size: 13px; color: var(--mcp-config-caption-color); }
+    }
     .config__panel {
         --mcp-config-sidebar-width: 208px;
         --mcp-config-content-padding: 28px 32px 36px;

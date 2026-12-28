@@ -4,9 +4,11 @@
 
 > ⚠️ **Prerequisite: This CLI requires the `siyuan-plugins-mcp-sisyphus` plugin from this repo.** Install and enable the plugin in SiYuan first, then open the plugin settings panel and configure permissions before running CLI tool commands. The CLI now checks this requirement and will fail fast if the plugin is missing or not initialized.
 
-Direct command-line control for [SiYuan Note](https://b3log.org/siyuan). Think of it like `obsidian-cli` but for SiYuan — every MCP tool (fs, block, document, notebook, av, search, tag, file, timeline, system, flashcard, extension, mascot, feedback) is exposed as a subcommand you can call directly from a shell.
+Direct command-line control for [SiYuan Note](https://b3log.org/siyuan). Think of it like `obsidian-cli` but for SiYuan — every MCP tool (fs, block, annotation, document, notebook, av, search, tag, file, timeline, system, flashcard, extension, mascot, feedback) is exposed as a subcommand you can call directly from a shell.
 
-> **Latest:** `v0.3.0` — Preflight prints a write-impact preview before the commit command (`--preview full` for full before/after text); restricted, notebook-scoped `query_sql`; `--if-match` for the optional low-risk one-step write mode (off by default); batch `document create --docs-json`; many fixes from multi-round AI usability testing. Breaking: `search_refs` now returns referencing blocks and drops `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`. Shared with plugin `v0.7.0`.
+> **Latest release v0.4.0** — With plugin v0.8.0, use `annotation` to read a round of comments, sign replies and edit selected text.
+
+> **v0.3.0** — Preflight prints a write-impact preview before the commit command (`--preview full` for full before/after text); restricted, notebook-scoped `query_sql`; `--if-match` for the optional low-risk one-step write mode (off by default); batch `document create --docs-json`; many fixes from multi-round AI usability testing. Breaking: `search_refs` now returns referencing blocks and drops `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`. Shared with plugin `v0.7.0`.
 
 > **v0.2.13：** Fixes database filter defaults, validation, and carrier identification for reliable preflight, commits, and no-change detection; fixes same-path document creation across notebooks, template readback, and scoped reference queries; preserves complete link-target mappings and clarifies SQL permissions and bilingual help. Shared fixes with plugin `v0.6.12`.
 
@@ -66,6 +68,17 @@ siyuan-sisyphus list           # see all available tools
 siyuan-sisyphus list block     # see all actions for a tool
 siyuan-sisyphus help block append
 ```
+
+## Review a round of annotations
+
+Set `DOC_ID` to the document root ID. Add `--round "$ROUND_ID"` to the first command to limit it to a specific submission.
+
+```bash
+siyuan-sisyphus annotation list --document-id "$DOC_ID" --state pending --json
+siyuan-sisyphus annotation help --topic reply
+```
+
+Copy `documentID`, `id`, `reviewId` and `round` from the list. Use the write preflight flow for `annotation reply` and sign with `--model`. Omit `--replacement` to reply only. Supply it only for an authorized edit within one plain-text paragraph. If the item has `segments` or `formatted: true`, reply only. Read back with `--state answered`. Use `annotation update` only when the author asks to change the comment itself.
 
 ## Agent skill bundles
 

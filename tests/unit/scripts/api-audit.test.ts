@@ -64,8 +64,8 @@ describe('API audit', () => {
         expect(model.removed).toEqual(['/api/ai/agent/frontendToolResult']);
         expect(model.permissionChanges).toHaveLength(11);
         expect(model.production).toHaveLength(38);
-        expect(model.plugin.tools).toHaveLength(14);
-        expect(model.actions).toHaveLength(140);
+        expect(model.plugin.tools).toHaveLength(16);
+        expect(model.actions).toHaveLength(156);
         expect(model.backendLiterals.size).toBe(153);
         expect(model.validBackend).toHaveLength(152);
         expect(model.invalidBackend).toEqual(['/api/asset/setImageAlpha']);

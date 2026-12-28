@@ -26,7 +26,7 @@ export function getSchemaRequired(schema: JsonSchema): string[] {
  * Full validation still runs server-side against each action's Zod schema, and
  * action help returns the complete nested shape on demand.
  */
-export const COLLAPSED_PROPERTY_SCHEMA_CHARS = 600;
+export const COLLAPSED_PROPERTY_SCHEMA_CHARS = 420;
 
 export function mergePropertySchemas<Action extends string>(
     variants: SchemaVariant<Action>[],
@@ -89,7 +89,7 @@ function collapseLargePropertySchema(schema: JsonSchema): JsonSchema {
     const nested = schema.type === 'object' || schema.type === 'array'
         || Array.isArray(schema.anyOf) || Array.isArray(schema.oneOf);
     if (!nested || JSON.stringify(schema).length <= COLLAPSED_PROPERTY_SCHEMA_CHARS) return schema;
-    const pointer = 'Read action="help", topic="<action>" before constructing this nested value.';
+    const pointer = 'Read action="help", topic="<action>" for its schema.';
     const collapsed: JsonSchema = {
         description: typeof schema.description === 'string' ? `${schema.description} ${pointer}` : pointer,
     };

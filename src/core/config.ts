@@ -3,6 +3,9 @@ import { actionNames, type ActionSpec, type ActionTier } from './action-spec';
 import { FS_ACTION_SPECS } from '../tools/fs/actions';
 import { NOTEBOOK_ACTION_SPECS } from '../tools/notebook/actions';
 import { DOCUMENT_ACTION_SPECS } from '../tools/document/actions';
+import { ANNOTATION_ACTION_SPECS } from '../tools/annotation/actions';
+import { parseMemoryBinding } from './memory-scope';
+import { MEMORY_ACTION_SPECS } from '../tools/memory/actions';
 import { BLOCK_ACTION_SPECS } from '../tools/block/actions';
 import { AV_ACTION_SPECS } from '../tools/av/actions';
 import { FILE_ACTION_SPECS } from '../tools/file/actions';
@@ -16,13 +19,15 @@ import { MASCOT_ACTION_SPECS } from '../tools/mascot/actions';
 import { FEEDBACK_ACTION_SPECS } from '../tools/feedback/actions';
 import { isRecord } from '../shared/record';
 
-export const TOOL_CATEGORIES = ['fs', 'notebook', 'document', 'block', 'av', 'file', 'search', 'tag', 'timeline', 'system', 'flashcard', 'extension', 'mascot', 'feedback'] as const;
+export const TOOL_CATEGORIES = ['fs', 'notebook', 'document', 'block', 'annotation', 'memory', 'av', 'file', 'search', 'tag', 'timeline', 'system', 'flashcard', 'extension', 'mascot', 'feedback'] as const;
 
 export type ToolCategory = typeof TOOL_CATEGORIES[number];
 
 export const FS_ACTIONS = actionNames(FS_ACTION_SPECS);
 export const NOTEBOOK_ACTIONS = actionNames(NOTEBOOK_ACTION_SPECS);
 export const DOCUMENT_ACTIONS = actionNames(DOCUMENT_ACTION_SPECS);
+export const ANNOTATION_ACTIONS = actionNames(ANNOTATION_ACTION_SPECS);
+export const MEMORY_ACTIONS = actionNames(MEMORY_ACTION_SPECS);
 export const BLOCK_ACTIONS = actionNames(BLOCK_ACTION_SPECS);
 export const AV_ACTIONS = actionNames(AV_ACTION_SPECS);
 export const FILE_ACTIONS = actionNames(FILE_ACTION_SPECS);
@@ -41,6 +46,8 @@ export const FEEDBACK_ACTIONS = actionNames(FEEDBACK_ACTION_SPECS);
 export type FsAction = typeof FS_ACTIONS[number];
 export type NotebookAction = typeof NOTEBOOK_ACTIONS[number];
 export type DocumentAction = typeof DOCUMENT_ACTIONS[number];
+export type AnnotationAction = typeof ANNOTATION_ACTIONS[number];
+export type MemoryAction = typeof MEMORY_ACTIONS[number];
 export type BlockAction = typeof BLOCK_ACTIONS[number];
 export type AvAction = typeof AV_ACTIONS[number];
 export type FileAction = typeof FILE_ACTIONS[number];
@@ -60,6 +67,8 @@ export type ToolActionMap = {
     fs: FsAction;
     notebook: NotebookAction;
     document: DocumentAction;
+    annotation: AnnotationAction;
+    memory: MemoryAction;
     block: BlockAction;
     av: AvAction;
     file: FileAction;
@@ -128,6 +137,8 @@ export type ToolConfig = {
     fs: CategoryToolConfig<FsAction>;
     notebook: CategoryToolConfig<NotebookAction>;
     document: CategoryToolConfig<DocumentAction>;
+    annotation: CategoryToolConfig<AnnotationAction> & { allowReplacement?: boolean };
+    memory: CategoryToolConfig<MemoryAction> & { binding?: import('./memory-scope').MemoryBinding };
     block: CategoryToolConfig<BlockAction>;
     av: CategoryToolConfig<AvAction>;
     file: FileCategoryToolConfig<FileAction>;
@@ -179,6 +190,8 @@ export const ACTIONS_BY_CATEGORY: { [Category in ToolCategory]: readonly ToolAct
     notebook: NOTEBOOK_ACTIONS,
     document: DOCUMENT_ACTIONS,
     block: BLOCK_ACTIONS,
+    annotation: ANNOTATION_ACTIONS,
+    memory: MEMORY_ACTIONS,
     av: AV_ACTIONS,
     file: FILE_ACTIONS,
     search: SEARCH_ACTIONS,
@@ -199,6 +212,8 @@ export const ACTION_SPECS_BY_CATEGORY: { [Category in ToolCategory]: Record<Tool
     notebook: NOTEBOOK_ACTION_SPECS,
     document: DOCUMENT_ACTION_SPECS,
     block: BLOCK_ACTION_SPECS,
+    annotation: ANNOTATION_ACTION_SPECS,
+    memory: MEMORY_ACTION_SPECS,
     av: AV_ACTION_SPECS,
     file: FILE_ACTION_SPECS,
     search: SEARCH_ACTION_SPECS,
@@ -247,6 +262,8 @@ export function buildDefaultToolConfig(): ToolConfig {
             enabled: true,
             actions: defaultActionsRecord(DOCUMENT_ACTION_SPECS),
         },
+        annotation: { enabled: true, actions: defaultActionsRecord(ANNOTATION_ACTION_SPECS), allowReplacement: true },
+        memory: { enabled: false, actions: defaultActionsRecord(MEMORY_ACTION_SPECS) },
         block: {
             enabled: true,
             actions: defaultActionsRecord(BLOCK_ACTION_SPECS),
@@ -441,11 +458,29 @@ function applyNestedConfig(config: ToolConfig, raw: Record<string, unknown>) {
         }
     }
 
+    if (isRecord(raw.annotation) && typeof raw.annotation.allowReplacement === 'boolean') {
+        config.annotation.allowReplacement = raw.annotation.allowReplacement;
+    }
+    // Carry forward explicit restrictions from the original block review actions.
+    if (!isRecord(raw.annotation) && isRecord(raw.block)) {
+        if (raw.block.enabled === false) config.annotation.enabled = false;
+        if (isRecord(raw.block.actions)) {
+            if (raw.block.actions.review_list === false) config.annotation.actions.list = false;
+            if (raw.block.actions.review_reply === false) {
+                config.annotation.actions.update = false;
+                config.annotation.actions.reply = false;
+            }
+        }
+    }
     for (const category of TOOL_CATEGORIES) {
         const categoryValue = raw[category];
         if (!isRecord(categoryValue)) continue;
         if (typeof categoryValue.enabled === 'boolean') {
             config[category].enabled = categoryValue.enabled;
+        }
+        if (category === 'memory') {
+            const binding = parseMemoryBinding(categoryValue.binding);
+            if (binding) config.memory.binding = binding;
         }
         if (category === 'file' && 'uploadLargeFileThresholdMB' in categoryValue) {
             config.file.uploadLargeFileThresholdMB = normalizeUploadLargeFileThresholdMB(categoryValue.uploadLargeFileThresholdMB);

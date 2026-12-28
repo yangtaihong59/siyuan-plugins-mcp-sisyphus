@@ -18,6 +18,8 @@ import { parseResult } from '../../helpers/parse-result';
 function createAllEnabledConfig(): ToolConfig {
     return {
         avActionsVersion: 2,
+        annotation: {enabled: true, actions: Object.fromEntries(ACTIONS_BY_CATEGORY.annotation.map(action => [action, true]))},
+        memory: {enabled: true, actions: Object.fromEntries(ACTIONS_BY_CATEGORY.memory.map(action => [action, true]))},
         fs: {
             enabled: true,
             actions: Object.fromEntries(ACTIONS_BY_CATEGORY.fs.map((action) => [action, true])) as ToolConfig['fs']['actions'],

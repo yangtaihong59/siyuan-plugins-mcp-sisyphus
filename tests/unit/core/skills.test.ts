@@ -9,6 +9,8 @@ import {
     renderMcpSkillIndex,
 } from '@/core/skills';
 import {
+    ANNOTATION_VARIANTS,
+    MEMORY_VARIANTS,
     AV_VARIANTS,
     BLOCK_VARIANTS,
     DOCUMENT_VARIANTS,
@@ -25,6 +27,8 @@ import {
 import { scenarios } from '../../../skills/source/scenarios.mjs';
 
 const variantsByTool: Record<string, Array<{ action: string; schema: Record<string, any> }>> = {
+    annotation: ANNOTATION_VARIANTS,
+    memory: MEMORY_VARIANTS,
     av: AV_VARIANTS,
     block: BLOCK_VARIANTS,
     document: DOCUMENT_VARIANTS,
@@ -47,7 +51,7 @@ describe('core/skills', () => {
 
         for (const skill of MCP_SKILLS) {
             expect(skill.text).toContain(`name: ${skill.name}`);
-            expect(skill.text).not.toMatch(/\bsiyuan-sisyphus\s+(fs|notebook|document|block|av|file|search|tag|timeline|system|flashcard|mascot|feedback)\b/);
+            expect(skill.text).not.toMatch(/\bsiyuan-sisyphus\s+(fs|notebook|document|block|annotation|av|file|search|tag|timeline|system|flashcard|mascot|feedback)\b/);
         }
     });
 

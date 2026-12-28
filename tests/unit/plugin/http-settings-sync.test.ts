@@ -1,3 +1,4 @@
+import { normalizeReviewPreferences } from '@/ui/plugin/builtin-features';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const puppyInstances: Array<{
@@ -26,6 +27,9 @@ const TIMELINE_DOCK_TYPE = 'sisyphusTimelineDock';
 const TIMELINE_REGISTERED_DOCK_TYPE = `${PLUGIN_NAME}${TIMELINE_DOCK_TYPE}`;
 const TIMELINE_ICON_ID = 'iconSisyphusTimelineDock';
 const { getAllEditorMock } = vi.hoisted(() => ({ getAllEditorMock: vi.fn(() => []) }));
+
+// This suite isolates HTTP/timeline lifecycle from the editor review margin.
+vi.mock('@/ui/plugin/note-review-feature', () => ({ NoteReviewFeature: class { register() {} layoutReady() {} disable() {} unregister() {} } }));
 
 vi.mock('siyuan', () => ({
     Plugin: class {},
@@ -110,7 +114,7 @@ vi.mock('@/ui/version-control/VersionDiffPanel.svelte', () => ({
 }));
 
 import SiyuanMCP from '@/index';
-import { resetToolConfigWarningStateForTests } from '@/core/config';
+import { buildDefaultToolConfig, resetToolConfigWarningStateForTests } from '@/core/config';
 import type { HttpServerSettings } from '@/ui/setting/tool-config-storage';
 
 import { HttpServerLauncher } from '@/ui/plugin/server-launcher';
@@ -251,6 +255,49 @@ describe('HTTP settings sync', () => {
     let eventBusOff: ReturnType<typeof vi.fn>;
     // ws-main also carries the always-on new-notebook permission hook; count timeline hooks only.
     const timelineEventCalls = () => eventBusOn.mock.calls.filter(([name]) => name !== 'ws-main');
+
+    it('starts review from the persisted annotation switch and only registers once per transition', async () => {
+        const config = buildDefaultToolConfig();
+        config.annotation.enabled = false;
+        loadData.mockImplementation(async name => name === 'mcpToolsConfig' ? config : undefined);
+        const feature = (plugin as any).noteReview;
+        const register = vi.spyOn(feature, 'register'), disable = vi.spyOn(feature, 'disable');
+        await plugin.onload();
+        expect(register).not.toHaveBeenCalled();
+        expect(saveData).toHaveBeenCalledWith('reviewFeatures', expect.objectContaining({desktop: false}));
+        const prefs = normalizeReviewPreferences({});
+        plugin.featureSettings.changed(prefs, config.annotation);
+        plugin.featureSettings.changed(prefs, config.annotation);
+        expect(register).toHaveBeenCalledTimes(1);
+        plugin.featureSettings.changed({...prefs, desktop: false}, config.annotation);
+        plugin.featureSettings.changed({...prefs, desktop: false}, config.annotation);
+        expect(disable).toHaveBeenCalledTimes(2); // Initially off, then switched off again.
+    });
+
+    it('refreshes the dock and open settings from sync without restarting the worker or losing local changes', async () => {
+        const stored: Record<string, unknown> = {};
+        loadData.mockImplementation(async name => stored[name]);
+        saveData.mockImplementation(async (name, value) => { stored[name] = value; });
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+        await plugin.onload();
+        const subscriber = vi.fn();
+        const unsubscribe = plugin.featureSettings.subscribe(subscriber);
+        const readingOnly = normalizeReviewPreferences({notes: false});
+        stored.reviewFeatures = readingOnly;
+        plugin.onDataChanged('sync');
+        await vi.waitFor(() => expect(subscriber).toHaveBeenCalledTimes(1));
+        expect(register).toHaveBeenLastCalledWith(expect.objectContaining({notes: false, reading: true, lines: false}));
+        expect(subscriber).toHaveBeenCalledWith(expect.objectContaining({preferences: readingOnly}));
+        const reload = plugin.featureSettings.reload();
+        plugin.featureSettings.changed(normalizeReviewPreferences({lines: false}), buildDefaultToolConfig().annotation);
+        await reload;
+        expect(subscriber).toHaveBeenCalledTimes(1);
+        expect(register).toHaveBeenLastCalledWith(expect.objectContaining({notes: true, reading: true, lines: false}));
+        expect(launcherStop).not.toHaveBeenCalled();
+        unsubscribe();
+        await plugin.featureSettings.reload();
+        expect(subscriber).toHaveBeenCalledTimes(1);
+    });
 
     it('grants rwd to notebooks newly created in the SiYuan UI, independent of the file-tree badges', async () => {
         const stored: Record<string, unknown> = { notebookPermissions: { other: 'r', kept: 'none' } };
@@ -673,9 +720,22 @@ describe('HTTP settings sync', () => {
         expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('Detected legacy tool config format'));
     });
 
+    it('keeps a disabled mascot unmounted and releases it again on a live toggle', async () => {
+        await plugin.onload();
+        plugin.onLayoutReady();
+        expect(puppyInstances).toHaveLength(0);
+        const settings = (plugin as any).puppy.puppySettings;
+        plugin.updatePuppyTestSettings({...settings, visible: true});
+        expect(puppyInstances).toHaveLength(1);
+        plugin.updatePuppyTestSettings({...settings, visible: false});
+        expect(puppyInstances[0].$destroy).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('#sy-puppy-root')).toBeNull();
+    });
+
     it('mounts the puppy only once after settings load when layout becomes ready repeatedly', async () => {
         delete (globalThis as any).window.siyuan.config.system.workspaceDir;
 
+        loadData.mockImplementation(async key => key === 'puppySettings' ? {visible: true} : undefined);
         await plugin.onload();
 
         expect(puppyInstances).toHaveLength(0);
@@ -685,7 +745,7 @@ describe('HTTP settings sync', () => {
 
         expect(document.querySelectorAll('#sy-puppy-root')).toHaveLength(1);
         expect(puppyInstances).toHaveLength(1);
-        expect((puppyInstances[0].args as any).props.visible).toBe(false);
+        expect((puppyInstances[0].args as any).props.visible).toBe(true);
     });
 
     it('does not mount the puppy before delayed settings finish loading', async () => {
@@ -698,7 +758,7 @@ describe('HTTP settings sync', () => {
                 });
             }
             if (storageName === 'puppySettings') {
-                return Promise.resolve({ visible: false });
+                return Promise.resolve({ visible: true });
             }
             return Promise.resolve(undefined);
         });
@@ -713,7 +773,7 @@ describe('HTTP settings sync', () => {
         await loading;
 
         expect(puppyInstances).toHaveLength(1);
-        expect((puppyInstances[0].args as any).props.visible).toBe(false);
+        expect((puppyInstances[0].args as any).props.visible).toBe(true);
     });
 
     it('preserves an explicitly enabled persisted puppy setting', async () => {
@@ -1127,6 +1187,7 @@ describe('HTTP settings sync', () => {
 
     it('self-heals orphan puppy roots before remounting', async () => {
         delete (globalThis as any).window.siyuan.config.system.workspaceDir;
+        loadData.mockImplementation(async key => key === 'puppySettings' ? {visible: true} : undefined);
         await plugin.onload();
         const orphanRoot = document.createElement('div');
         orphanRoot.id = 'sy-puppy-root';
@@ -1142,6 +1203,7 @@ describe('HTTP settings sync', () => {
 
     it('destroys the puppy component and removes its root on unload', async () => {
         delete (globalThis as any).window.siyuan.config.system.workspaceDir;
+        loadData.mockImplementation(async key => key === 'puppySettings' ? {visible: true} : undefined);
         await plugin.onload();
         plugin.onLayoutReady();
         const mountedPuppy = puppyInstances[0];
@@ -1154,12 +1216,13 @@ describe('HTTP settings sync', () => {
 
     it('pushes updated settings into the mounted puppy component', async () => {
         delete (globalThis as any).window.siyuan.config.system.workspaceDir;
+        loadData.mockImplementation(async key => key === 'puppySettings' ? {visible: true} : undefined);
         await plugin.onload();
         plugin.onLayoutReady();
         const mountedPuppy = puppyInstances[0];
 
         plugin.updatePuppyTestSettings({
-            visible: false,
+            visible: true,
             testModeEnabled: true,
             testModeIntervalMs: 1500,
             showBubble: true,
@@ -1172,7 +1235,7 @@ describe('HTTP settings sync', () => {
         });
 
         expect(mountedPuppy.$set).toHaveBeenCalledWith({
-            visible: false,
+            visible: true,
             testModeEnabled: true,
             testModeIntervalMs: 1500,
             showBubble: true,

@@ -76,9 +76,9 @@ describe('schema-analyzer helpers', () => {
         expect(merged.filters).toEqual({
             type: 'array',
             items: { type: 'object' },
-            description: 'Filter tree. Read action="help", topic="<action>" before constructing this nested value.',
+            description: 'Filter tree. Read action="help", topic="<action>" for its schema.',
         });
-        expect(merged.mixed).toEqual({ description: 'Read action="help", topic="<action>" before constructing this nested value.' });
+        expect(merged.mixed).toEqual({ description: 'Read action="help", topic="<action>" for its schema.' });
     });
 
     it('does not drop scalar types or enums when their descriptions are long', () => {

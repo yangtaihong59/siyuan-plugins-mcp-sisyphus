@@ -4,9 +4,11 @@
 
 > ⚠️ **前置要求：本 CLI 需要配合本仓库的 `siyuan-plugins-mcp-sisyphus` 插件使用。** 请先在 SiYuan 中安装并启用该插件，然后打开插件设置面板完成权限配置后再执行 CLI 工具命令。CLI 现在会主动检查这一前置条件；如果插件未安装或尚未初始化，会直接提示并退出。
 
-这是一个用于直接通过命令行操作 [SiYuan Note](https://b3log.org/siyuan) 的 CLI。你可以把它理解成思源版的 `obsidian-cli`：每个 MCP 工具（`fs`、`block`、`document`、`notebook`、`av`、`search`、`tag`、`file`、`timeline`、`system`、`flashcard`、`extension`、`mascot`、`feedback`）都会暴露成可在 shell 中直接调用的子命令。
+这是一个用于直接通过命令行操作 [SiYuan Note](https://b3log.org/siyuan) 的 CLI。你可以把它理解成思源版的 `obsidian-cli`：每个 MCP 工具（`fs`、`block`、`annotation`、`document`、`notebook`、`av`、`search`、`tag`、`file`、`timeline`、`system`、`flashcard`、`extension`、`mascot`、`feedback`）都会暴露成可在 shell 中直接调用的子命令。
 
-> **最新版本：** `v0.3.0` — 预检先显示写入影响预览再给提交命令（`--preview full` 查看完整前后文本）；受限、按笔记本限定的 `query_sql`；可选“低风险一步写入”（默认关闭）支持 `--if-match`；`document create --docs-json` 批量新建；修复多轮 AI 体验测试发现的一批问题。不兼容：`search_refs` 改为返回引用块并移除 `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`。与插件 `v0.7.0` 同步。
+> **最新版本 v0.4.0** — 配合插件 v0.8.0，使用 `annotation` 按轮读取批注、署名回复和修改选中文字。
+
+> **v0.3.0** — 预检先显示写入影响预览再给提交命令（`--preview full` 查看完整前后文本）；受限、按笔记本限定的 `query_sql`；可选“低风险一步写入”（默认关闭）支持 `--if-match`；`document create --docs-json` 批量新建；修复多轮 AI 体验测试发现的一批问题。不兼容：`search_refs` 改为返回引用块并移除 `beforeLen`/`isSquareBrackets`/`isDatabase`/`reqId`。与插件 `v0.7.0` 同步。
 
 > **v0.2.13：** 修复数据库筛选默认值、参数校验与载体识别，稳定预检提交和无变更判断；修复跨笔记本同路径创建、模板读回与引用范围查询，保留链接目标完整映射；完善 SQL 权限说明与双语帮助。 与插件 `v0.6.12` 同步共享修复。
 
@@ -66,6 +68,17 @@ siyuan-sisyphus list           # 查看所有可用工具
 siyuan-sisyphus list block     # 查看某个工具下的所有 action
 siyuan-sisyphus help block append
 ```
+
+## 处理一轮批注
+
+把 `DOC_ID` 设为文档根块 ID。只处理指定轮次时，在第一条命令中加 `--round "$ROUND_ID"`。
+
+```bash
+siyuan-sisyphus annotation list --document-id "$DOC_ID" --state pending --json
+siyuan-sisyphus annotation help --topic reply
+```
+
+从列表复制 `documentID`、`id`、`reviewId` 和 `round`，按写入预检流程调用 `annotation reply`，用 `--model` 署名。省略 `--replacement` 即只回复。只有获准改写单个纯文本段落时才传入替换文字，出现 `segments` 或 `formatted: true` 时只回复。用 `--state answered` 读回结果。仅在作者明确要求修改批注意见本身时使用 `annotation update`。
 
 ## Agent Skill 套件
 

@@ -323,3 +323,9 @@ describe('slim write-success responses', () => {
         expect(parsed).toMatchObject({ success: true, skip: true, deckID: 'deck-1', cardID: 'card-1', reviewSession: payload.reviewSession, node: payload.node });
     });
 });
+
+it.each(['boot', 'recall'])('keeps memory.%s citations with the bounded excerpt', action => {
+    const payload = { items: [{ source: 'core', title: 'UI', documentID: 'doc', blockID: 'block', excerpt: 'Check layout' }], truncated: false };
+    const result = { content: [{ type: 'text' as const, text: JSON.stringify(payload) }], structuredContent: payload };
+    expect(slimToolResult(result, { category: 'memory', action })).toEqual(result);
+});

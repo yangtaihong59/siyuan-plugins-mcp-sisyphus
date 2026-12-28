@@ -5,11 +5,11 @@
 <h1 align="center">SiYuan Sisyphus</h1>
 
 <p align="center">
-  <strong>Let AI agents work in your SiYuan notes, only where you allow and with every change reviewable.</strong>
+  <strong>Write with AI in SiYuan. Mark the passage, leave a comment and review each edit in place.</strong>
 </p>
 
 <p align="center">
-  An MCP server and CLI for SiYuan: 14 aggregate tools, notebook-level permissions,<br>
+  An MCP server and CLI for SiYuan: 16 aggregate tools, notebook-level permissions,<br>
   strict safe writes, a Git-like document timeline and interactive MCP Apps.
 </p>
 
@@ -28,18 +28,26 @@
 </p>
 
 <p align="center">
-  <img src="./assets/readme/hero.webp" width="900" alt="SiYuan with Sisyphus: permission badges on each notebook in the file tree, a weekly review the agent has just edited, and the Document Diff dock listing the agent's changes">
+  <img src="./assets/readme/annotation-compare.png" width="900" alt="Two annotations in SiYuan desktop. The first replaces an approximate time with 9 a.m. The second answers a question without changing the note.">
 </p>
-<p align="center"><sub>An agent has just tidied up a weekly review. The file tree shows what it may touch, the Document Diff dock shows what it changed, and the mascot reports the last tool call.</sub></p>
+<p align="center"><sub>Two comments in one round. Only the edited passage has a Compare button. The other reply leaves the text intact.</sub></p>
 
-> **Latest: v0.7.2.** Adds `document export_single_html`, which exports a note with its images, formulas, and local interactive pages as one offline HTML file; MCP settings add configuration presets for 10 popular clients. CLI is now v0.3.1. See the [changelog](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md) for earlier releases.
+> **Latest release v0.8.0 · Edit with AI in the margins of your note** · [Annotation guide](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/reference/tools/annotation.html) · [Changelog](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md)
+
+Your field notes say “Early in the morning, the stream was ten centimeters higher than yesterday.” You have the exact time. Select just “Early in the morning” and write “Use 9 a.m. so we can compare tomorrow’s reading.”
+
+1. **Mark the passage.** On SiYuan desktop, select text and click **Annotate**. When your comments are ready, right-click the pencil and submit the round.
+2. **Hand the round to your agent.** Copy the instructions from the pencil menu into a client connected to Sisyphus. The agent can sign each reply and, with permission, replace selected plain text directly.
+3. **Check the result in context.** Click **Compare** to see insertions and deletions for that round. Accept to close the discussion or follow up in the same thread.
+
+Want suggestions first? Turn off text replacement under **Features → MCP annotation tools**. CLI v0.4.0 also supports `annotation`.
 
 ## Highlights
 
 - **Notebook-level permissions.** Every notebook is `none`, `r`, `rw` or `rwd`, and risky actions such as delete, move and replace have their own switches.
 - **Strict safe writes.** A write is checked against the target's current-state hash, committed once and read back. Nothing is retried blindly.
 - **A document timeline for AI edits.** Take a node before the agent starts, compare it with the current document, and roll back the whole document or a single block.
-- **Small context, broad coverage.** More than 100 SiYuan capabilities sit behind 14 action-routed tools. Detailed help and Skills load only when needed.
+- **Small context, broad coverage.** More than 100 SiYuan capabilities sit behind 15 action-routed tools. Detailed help and Skills load only when needed.
 - **Human-readable paths.** `fs` works with paths like `/Notebook/Project/Note`, so agents do not need to know block IDs or the document tree.
 - **MCP Apps.** Flashcard review, the document timeline and the mascot shop open inside the conversation, and the user makes the final click.
 - **The official MCP ecosystem.** `extension` bridges SiYuan's official `/mcp`, so tools registered by other plugins appear in the same session.
@@ -67,6 +75,11 @@ siyuan-sisyphus document list-tree --notebook <id> --json
 Local, remote, Docker, HTTPS and mobile setups are covered in [Getting Started](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/getting-started/) and [Deployment](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/getting-started/deployment.html).
 
 ## You stay in control
+
+<p align="center">
+  <img src="./assets/readme/hero.webp" width="900" alt="SiYuan with Sisyphus: permission badges on each notebook in the file tree, a weekly review the agent has just edited, and the Document Diff dock listing the agent's changes">
+</p>
+<p align="center"><sub>An agent has just tidied up a weekly review. The file tree shows what it may touch, the Document Diff dock shows what it changed, and the mascot reports the last tool call.</sub></p>
 
 ### Notebook permissions
 

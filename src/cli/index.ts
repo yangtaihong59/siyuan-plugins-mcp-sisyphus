@@ -1,3 +1,4 @@
+import { runMemoryHook } from './memory-hook';
 import { getHelpText, parseArgs } from './args';
 import { runConfigCommand } from './config-command';
 import { runDispatch } from './dispatch';
@@ -38,6 +39,8 @@ async function main(): Promise<number> {
             return await runList(cli);
         case 'help':
             return await runHelp(cli);
+        case 'memory-hook':
+            return runMemoryHook(cli);
         case 'dispatch':
             return await runDispatch(cli);
         default:

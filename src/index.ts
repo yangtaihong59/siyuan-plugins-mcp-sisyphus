@@ -28,19 +28,34 @@ import McpConfig from "@/ui/setting/mcp-config.svelte";
 import { createFeedbackFetch } from "@/ui/plugin/feedback-fetch";
 import { PermissionTreeFeature } from "@/ui/plugin/permission-tree-feature";
 import { PuppyFeature } from "@/ui/plugin/puppy-feature";
+import { FeatureSettings } from "@/ui/plugin/feature-settings";
+import { NoteReviewFeature } from "@/ui/plugin/note-review-feature";
 import { VersionControlFeature } from "@/ui/plugin/version-control-feature";
 
 import { HttpServerLauncher, appendHttpLifecycleLog } from "@/ui/plugin/server-launcher";
 
 export default class SiyuanMCP extends Plugin {
     private layoutReady = false;
+    private lifetime = 0;
+    private readonly noteReview = new NoteReviewFeature(this);
     private readonly versionControl = new VersionControlFeature(this);
     private readonly permissionTree = new PermissionTreeFeature(this, () => this.layoutReady);
     private readonly puppy = new PuppyFeature();
+    readonly featureSettings = new FeatureSettings(this, this.noteReview, ({puppy, version, tree}) => {
+        this.puppy.updatePuppyTestSettings(puppy);
+        if (JSON.stringify(version) !== JSON.stringify(this.versionControl.versionControlSettings)) {
+            this.versionControl.versionControlSettings = version;
+            this.versionControl.syncVersionControlFeature();
+        }
+        if (tree.showInFileTree !== this.permissionTree.permissionDisplaySettings.showInFileTree) {
+            this.permissionTree.updatePermissionDisplaySettings(tree);
+        }
+    });
     public httpSettings: HttpServerSettings = buildDefaultHttpServerSettings();
     public httpLauncher: HttpServerLauncher | null = null;
 
     async onload() {
+        const lifetime = ++this.lifetime;
         appendHttpLifecycleLog("[plugin] onload begin");
         this.versionControl.registerVersionControlIcon();
         this.permissionTree.registerNewNotebookPermission();
@@ -53,15 +68,21 @@ export default class SiyuanMCP extends Plugin {
             });
         }
         await savePersistedToolConfig(normalized, this);
+        if (lifetime !== this.lifetime) return;
+        await this.featureSettings.start(normalized.annotation);
+        if (lifetime !== this.lifetime) return;
         this.puppy.puppySettings = await loadPersistedPuppySettings(this);
+        if (lifetime !== this.lifetime) return;
         this.puppy.puppySettingsLoaded = true;
         if (this.layoutReady) {
             this.puppy.mountPuppy();
         }
         this.httpSettings = await loadPersistedHttpServerSettings(this);
         this.versionControl.versionControlSettings = await loadPersistedVersionControlSettings(this);
+        if (lifetime !== this.lifetime) return;
         this.versionControl.versionControlSettingsLoaded = true;
         this.permissionTree.permissionDisplaySettings = await loadPersistedPermissionDisplaySettings(this);
+        if (lifetime !== this.lifetime) return;
         this.permissionTree.permissionDisplaySettingsLoaded = true;
         appendHttpLifecycleLog(`[plugin] settings loaded: httpEnabled=${this.httpSettings.enabled} timelineEnabled=${this.versionControl.versionControlSettings.enabled}`);
         this.versionControl.syncVersionControlFeature();
@@ -182,6 +203,7 @@ export default class SiyuanMCP extends Plugin {
 
     onLayoutReady() {
         this.layoutReady = true;
+        this.noteReview.layoutReady();
         if (this.puppy.puppySettingsLoaded) {
             this.puppy.mountPuppy();
         }
@@ -191,16 +213,19 @@ export default class SiyuanMCP extends Plugin {
 
     updatePuppyTestSettings(settings: PuppySettings) {
         this.puppy.updatePuppyTestSettings(settings);
+        this.featureSettings.changed();
     }
 
     async updateVersionControlSettings(settings: VersionControlSettings): Promise<void> {
         this.versionControl.versionControlSettings = await savePersistedVersionControlSettings(settings, this);
         appendHttpLifecycleLog(`[timeline] settings updated: enabled=${this.versionControl.versionControlSettings.enabled} showDebugMeta=${this.versionControl.versionControlSettings.showDebugMeta}`);
         this.versionControl.syncVersionControlFeature();
+        this.featureSettings.changed();
     }
 
     updatePermissionDisplaySettings(settings: PermissionDisplaySettings): void {
         this.permissionTree.updatePermissionDisplaySettings(settings);
+        this.featureSettings.changed();
     }
 
     refreshPermissionTreeIndicators(permissions?: unknown): void {
@@ -215,7 +240,8 @@ export default class SiyuanMCP extends Plugin {
         return submitFeedback(input, createFeedbackFetch());
     }
 
-    onDataChanged(): void {
+    onDataChanged(reason?: string): void {
+        if (reason === "sync" || reason === "overwrite") void this.featureSettings.reload();
         // SiYuan 3.8.3 reloads plugins that inherit the default data-change hook.
         // MCP calls persist stats, events and the write ledger under petal storage;
         // reloading here kills the HTTP worker (and its active write leases).
@@ -230,6 +256,8 @@ export default class SiyuanMCP extends Plugin {
         this.permissionTree.permissionDisplaySettingsLoaded = false;
         this.permissionTree.disablePermissionTreeFeature();
         this.permissionTree.unregisterNewNotebookPermission();
+        ++this.lifetime;
+        this.featureSettings.dispose();
         this.versionControl.unregisterVersionControlEvents();
         this.versionControl.unmountVersionControlDocks();
         this.puppy.unmountPuppy();

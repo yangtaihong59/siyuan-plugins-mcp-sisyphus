@@ -104,7 +104,7 @@ function createRendererConfig() {
                     { src: "./README.md", dest: "./" },
                     { src: "./README_zh_CN.md", dest: "./" },
                     // Images the READMEs reference, so the marketplace view renders them too.
-                    { src: "./assets/readme/*.{webp,svg}", dest: "./assets/readme" },
+                    { src: "./assets/readme/*.{webp,svg,png}", dest: "./assets/readme" },
                     { src: "./docs/archive/thank.jpeg", dest: "./docs/archive" },
                     { src: "./plugin.json", dest: "./" },
                     { src: "./preview.png", dest: "./" },
@@ -139,7 +139,7 @@ function createRendererConfig() {
                                         "public/i18n/**",
                                         "./README.md",
                                         "./README_zh_CN.md",
-                                        "./assets/readme/*.{webp,svg}",
+                                        "./assets/readme/*.{webp,svg,png}",
                                         "./plugin.json",
                                     ]);
                                     for (const file of files) {

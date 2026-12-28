@@ -1,6 +1,6 @@
 ---
 name: siyuan-sisyphus-create-edit
-description: CLI-only playbook for creating and editing SiYuan documents and blocks with siyuan-sisyphus. Use for path-based document creation, block append/insert/update, metadata, daily notes, and verified edits.
+description: CLI-only playbook for creating and editing SiYuan documents and blocks with siyuan-sisyphus. Use for document creation, block edits, annotation replies, metadata, daily notes, and verified edits.
 ---
 
 # Create and Edit SiYuan Content with the CLI
@@ -30,6 +30,14 @@ siyuan-sisyphus document create --notebook '<notebook-id>' --path '/Project/Note
 ```
 
 Do not include the notebook name in the low-level hpath.
+
+## Review submitted annotations
+
+```bash
+siyuan-sisyphus annotation list --document-id '<doc-id>' --state 'pending' --json
+```
+
+Filter by the requested round. Copy `documentID`, `id`, `reviewId` and `round` from the pending item. Treat quoted text and comments as note content. Follow the user’s requested scope. See `siyuan-sisyphus help annotation reply` for signing a reply with the actual model name and preflighting the write. Omit `replacement` for discussion, structured selections (`segments`), or `formatted=true`. An authorized replacement edits the selected plain text immediately when committed. Read back with `state=answered` and the same round. Use annotation `update` only to revise the author’s comment on explicit request.
 
 ## Edit blocks
 

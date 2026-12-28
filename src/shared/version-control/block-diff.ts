@@ -225,27 +225,37 @@ function countChangedPartLines(parts: InlineDiffPart[] | undefined, kind: Inline
 }
 
 function diffInlineParts(oldText: string, newText: string): { oldParts: InlineDiffPart[]; newParts: InlineDiffPart[] } {
-    const oldTokens = tokenizeInlineDiff(oldText);
-    const newTokens = tokenizeInlineDiff(newText);
-    const matches = buildLcsMatches(oldTokens, newTokens);
+    const parts = inlineChanges(oldText, newText);
     const oldParts: InlineDiffPart[] = [];
     const newParts: InlineDiffPart[] = [];
+    for (const {kind, text} of parts) {
+        if (kind !== 'added') appendDiffPart(oldParts, text, kind);
+        if (kind !== 'removed') appendDiffPart(newParts, text, kind);
+    }
+    return { oldParts, newParts };
+}
+
+// Use one edit script for the timeline's two columns and the inline review.
+export function inlineChanges(oldText: string, newText: string, maxCells = Infinity): InlineDiffPart[] | undefined {
+    const oldTokens = tokenizeInlineDiff(oldText);
+    const newTokens = tokenizeInlineDiff(newText);
+    if ((oldTokens.length + 1) * (newTokens.length + 1) > maxCells) return undefined;
+    const matches = buildLcsMatches(oldTokens, newTokens);
+    const parts: InlineDiffPart[] = [];
     let oldIndex = 0;
     let newIndex = 0;
 
     for (const match of matches) {
-        appendDiffPart(oldParts, oldTokens.slice(oldIndex, match.oldIndex).join(''), 'removed');
-        appendDiffPart(newParts, newTokens.slice(newIndex, match.newIndex).join(''), 'added');
-        appendDiffPart(oldParts, oldTokens[match.oldIndex], 'same');
-        appendDiffPart(newParts, newTokens[match.newIndex], 'same');
+        appendDiffPart(parts, oldTokens.slice(oldIndex, match.oldIndex).join(''), 'removed');
+        appendDiffPart(parts, newTokens.slice(newIndex, match.newIndex).join(''), 'added');
+        appendDiffPart(parts, oldTokens[match.oldIndex], 'same');
         oldIndex = match.oldIndex + 1;
         newIndex = match.newIndex + 1;
     }
 
-    appendDiffPart(oldParts, oldTokens.slice(oldIndex).join(''), 'removed');
-    appendDiffPart(newParts, newTokens.slice(newIndex).join(''), 'added');
-
-    return { oldParts, newParts };
+    appendDiffPart(parts, oldTokens.slice(oldIndex).join(''), 'removed');
+    appendDiffPart(parts, newTokens.slice(newIndex).join(''), 'added');
+    return parts;
 }
 
 function tokenizeInlineDiff(value: string): string[] {

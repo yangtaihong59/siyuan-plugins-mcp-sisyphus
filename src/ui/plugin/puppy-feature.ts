@@ -11,6 +11,7 @@ export class PuppyFeature {
     puppySettingsLoaded = false;
 
     mountPuppy() {
+        if (!this.puppySettings.visible) { this.unmountPuppy(); return; }
         const existingRoots = Array.from(document.querySelectorAll<HTMLElement>(`#${PUPPY_ROOT_ID}`));
         const isMounted =
             Boolean(this.puppyComponent) &&
@@ -61,6 +62,8 @@ export class PuppyFeature {
 
     updatePuppyTestSettings(settings: PuppySettings) {
         this.puppySettings = settings;
+        if (!settings.visible) { this.unmountPuppy(); return; }
+        if (this.puppySettingsLoaded && !this.puppyComponent) { this.mountPuppy(); return; }
         if (this.puppyComponent) {
             this.puppyComponent.$set({
                 visible: settings.visible,

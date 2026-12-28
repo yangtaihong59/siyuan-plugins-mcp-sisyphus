@@ -205,7 +205,7 @@ function buildToolDescription<Action extends string>(
     return [
         description,
         `Actions (required fields): ${buildActionSignatures(category, enabledVariants)}`,
-        `${hasConfirmation ? '* = ask the user to confirm first. ' : ''}action="help" (topic=<action>) returns optional fields, nested shapes, and examples.`,
+        `${hasConfirmation ? '* = ask the user to confirm first. ' : ''}action="help", topic=<action>.`,
     ].join('\n');
 }
 
@@ -252,7 +252,6 @@ export function buildAggregatedTool<Action extends string>(
     if (!('topic' in mergedProperties)) {
         mergedProperties.topic = {
             type: 'string',
-            description: 'Topic for action="help".',
         };
     }
     // Collapsed nested fields may no longer point into an action's definitions.
@@ -273,7 +272,6 @@ export function buildAggregatedTool<Action extends string>(
             action: {
                 type: 'string',
                 enum: [...enabledActions, 'help'],
-                description: 'Operation.',
             },
             ...createLooseInputProperties(mergedProperties),
         },

@@ -5,6 +5,7 @@
 
     export let group: string;
     export let display = false;
+    export let workspaceOnly = false;
     export let config: ToolConfig;
     export let getLabel: (key: string, fallback: string) => string;
     export let onChanged: (event: CustomEvent<ChangeEvent>) => void | Promise<void>;
@@ -97,10 +98,11 @@
 </script>
 
 <SettingPanel {group} settingItems={[]} {display}>
-    <section class="user-rules-editor" aria-labelledby="user-rules-title">
+    <section class="user-rules-editor" aria-label={workspaceOnly ? agentMemoryTitle : title}>
+        {#if !workspaceOnly}
         <div class="user-rules-editor__section">
             <div class="user-rules-editor__header">
-                <span class="user-rules-editor__index" aria-hidden="true">01</span>
+                <span class="user-rules-editor__index" aria-hidden="true">✎</span>
                 <div class="user-rules-editor__copy">
                     <div class="user-rules-editor__title-row">
                         <h3 id="user-rules-title" class="user-rules-editor__title">{title}</h3>
@@ -124,11 +126,11 @@
             </div>
         </div>
 
-        <div class="user-rules-editor__divider" aria-hidden="true"></div>
+        {:else}
 
         <div class="user-rules-editor__section">
             <div class="user-rules-editor__header">
-                <span class="user-rules-editor__index user-rules-editor__index--memory" aria-hidden="true">02</span>
+                <span class="user-rules-editor__index user-rules-editor__index--memory" aria-hidden="true">AI</span>
                 <div class="user-rules-editor__copy">
                     <div class="user-rules-editor__title-row">
                         <h3 class="user-rules-editor__title">{agentMemoryTitle}</h3>
@@ -151,6 +153,7 @@
                 <span>{agentSiyuanMemoryText.length}</span>
             </div>
         </div>
+        {/if}
     </section>
 </SettingPanel>
 
@@ -266,10 +269,7 @@
         font-family: var(--mcp-config-code-font, monospace);
     }
 
-    .user-rules-editor__divider {
-        height: 1px;
-        background: var(--mcp-config-border, var(--b3-border-color));
-    }
+
 
     @media (max-width: 768px) {
         .user-rules-editor__section {

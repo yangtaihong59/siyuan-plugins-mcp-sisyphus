@@ -168,6 +168,8 @@ function shouldBypassSlimming(ctx: SlimContext): boolean {
         // them to search summaries destroys cardID, scheduling and review
         // material. Session continuation arguments are executable data.
         || ctx.category === 'flashcard'
+        // Already bounded. Keep the note title and source IDs alongside each excerpt.
+        || ctx.category === 'memory'
         || ctx.category === 'extension'
         || ctx.category === 'timeline'
         // Link maps, dispositions and counts are the result, including when

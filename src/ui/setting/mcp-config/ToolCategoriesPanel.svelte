@@ -599,6 +599,7 @@
                             <input
                                 type="checkbox"
                                 class="b3-switch fn__flex-center"
+                                aria-label={definition.title}
                                 checked={config[definition.category].enabled}
                                 on:change={(event) => dispatchToolToggle(definition.category, event.currentTarget.checked)}
                             />

@@ -26,6 +26,8 @@ const TOOL_TITLES: Record<string, string> = {
     fs: 'SiYuan Filesystem',
     notebook: 'SiYuan Notebooks',
     document: 'SiYuan Documents',
+    annotation: 'SiYuan Note Annotations',
+    memory: 'SiYuan Personal Memory',
     block: 'SiYuan Blocks',
     av: 'SiYuan Databases',
     file: 'SiYuan Assets and Exports',

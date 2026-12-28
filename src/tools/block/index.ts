@@ -1,6 +1,6 @@
 import type { BlockAction } from '../../core/config';
 import { BLOCK_ACTION_HINTS, BLOCK_GUIDANCE } from '../../core/help';
-import { BlockActionSchema, BlockAddToDailyNoteSchema, BlockAppendSchema, BlockBatchKramdownSchema, BlockBreadcrumbSchema, BlockDeleteSchema, BlockDocsInfoSchema, BlockDomSchema, BlockGetAttrsSchema, BlockGetChildrenSchema, BlockGetKramdownSchema, BlockInfoSchema, BlockInsertSchema, BlockMoveSchema, BlockPrependSchema, BlockRecentUpdatedSchema, BlockReplaceSchema, BlockSetAttrsSchema, BlockSetFoldStateSchema, BlockTransferReferencesSchema, BlockUpdateSchema, BlockWordCountSchema } from './schemas';
+import { ReviewListSchema, ReviewReplySchema, BlockActionSchema, BlockAddToDailyNoteSchema, BlockAppendSchema, BlockBatchKramdownSchema, BlockBreadcrumbSchema, BlockDeleteSchema, BlockDocsInfoSchema, BlockDomSchema, BlockGetAttrsSchema, BlockGetChildrenSchema, BlockGetKramdownSchema, BlockInfoSchema, BlockInsertSchema, BlockMoveSchema, BlockPrependSchema, BlockRecentUpdatedSchema, BlockReplaceSchema, BlockSetAttrsSchema, BlockSetFoldStateSchema, BlockTransferReferencesSchema, BlockUpdateSchema, BlockWordCountSchema } from './schemas';
 import { defineTool } from '../internal/define-tool';
 import { createZodActionVariant, type ActionVariant } from '../internal/shared';
 import { BLOCK_ACTION_HANDLERS } from './handlers';
@@ -21,6 +21,8 @@ export const BLOCK_VARIANTS: ActionVariant<BlockAction>[] = [
     createZodActionVariant('get_children', BlockGetChildrenSchema, 'Get child blocks of a parent with pagination support.'),
     createZodActionVariant('transfer_references', BlockTransferReferencesSchema, 'Transfer block references from one block to another.'),
     createZodActionVariant('set_attrs', BlockSetAttrsSchema, 'Set block attributes.'),
+    createZodActionVariant('review_list', ReviewListSchema, 'Read submitted note annotations and their quoted paragraphs for one document.'),
+    createZodActionVariant('review_reply', ReviewReplySchema, 'Reply to one submitted annotation and optionally edit its exact text in the note.'),
     createZodActionVariant('get_attrs', BlockGetAttrsSchema, 'Get block attributes.'),
     createZodActionVariant('info', BlockInfoSchema, 'Get block position and root document metadata.'),
     createZodActionVariant('breadcrumb', BlockBreadcrumbSchema, 'Get the breadcrumb path for a block.'),

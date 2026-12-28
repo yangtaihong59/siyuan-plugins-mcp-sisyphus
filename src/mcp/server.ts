@@ -189,6 +189,7 @@ export async function createSiYuanServer(options: CreateSiYuanServerOptions = {}
                 },
             },
             instructions: buildServerInstructions({
+                memory: initialConfig.memory,
                 userRulesText: initialConfig.userRulesText,
                 agentSiyuanMemoryText: initialConfig.agentSiyuanMemoryText,
                 agentSiyuanMemoryUpdatedAt: initialConfig.agentSiyuanMemoryUpdatedAt,

@@ -1,0 +1,68 @@
+.features {
+    max-width: var(--mcp-config-content-max-width);
+    color: var(--mcp-config-title-color);
+    font-size: 13px;
+    container-type: inline-size;
+}
+section + section { margin-top: 24px; }
+.section-heading, .feature-heading, .options label, button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.section-heading { margin: 0 17px 11px 1px; }
+h3, strong { font-size: 14px; margin: 0; font-weight: 600; }
+small, p {
+    display: block;
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--mcp-config-caption-color);
+    line-height: 1.55;
+}
+.feature {
+    margin-top: 10px;
+    border: 1px solid var(--mcp-config-border);
+    border-radius: var(--mcp-config-card-radius);
+    background: var(--mcp-config-surface-raised);
+    overflow: hidden;
+}
+.feature-heading { min-height: 68px; padding: 0 16px; }
+.feature-heading label, button { flex: 1; text-align: start; padding: 12px 0; }
+.symbol {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    color: var(--b3-theme-on-surface);
+    background: var(--b3-theme-background);
+    flex: none;
+}
+.symbol :global(svg) { width: 18px; height: 18px; }
+.running .symbol { color: var(--b3-theme-primary); background: var(--mcp-config-primary-soft); }
+button { background: transparent; border: none; color: inherit; font: inherit; cursor: pointer; }
+button:hover strong { color: var(--b3-theme-primary); }
+.chevron {
+    height: 6px;
+    width: 6px;
+    flex: none;
+    margin: 0 6px;
+    border: solid var(--b3-theme-on-surface);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+button[aria-expanded=true] .chevron { transform: rotate(225deg); }
+.options { border-top: 1px solid var(--mcp-config-border); padding-block: 5px; }
+.options label { padding: 6px 16px 6px 62px; min-height: 28px; }
+.options label:hover { background: var(--b3-list-hover); }
+.options small { display: inline-block; margin-inline-start: 8px; }
+.blocked { color: var(--b3-theme-on-surface); }
+input:disabled { opacity: .45; }
+input { flex: none; }
+[role=alert] { color: var(--b3-card-error-color); overflow-wrap: anywhere; }
+@container (max-width: 400px) {
+    .options label { padding-inline-start: 16px; }
+    .options small { display: block; margin-inline-start: 0; }
+    .symbol { display: none; }
+}

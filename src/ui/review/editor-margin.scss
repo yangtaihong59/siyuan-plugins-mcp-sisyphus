@@ -1,0 +1,92 @@
+// The scrollbar and breadcrumb still span the original editor. Only the
+// content box yields space. No DOM nodes are added to the editable document.
+.protyle[data-sisyphus-review="side"] {
+    > .protyle-content {
+        padding-right: var(--sisyphus-reserve);
+        > .protyle-wysiwyg { padding-right: 42px !important; }
+        > .protyle-top .protyle-title { margin-right: 42px !important; }
+    }
+    > .sisyphus-review-margin {
+        inset: var(--sisyphus-top) var(--sisyphus-edge) 0 auto;
+        width: calc(var(--sisyphus-reserve) - var(--sisyphus-edge));
+    }
+}
+.protyle[data-sisyphus-review="below"] {
+    > .protyle-content { margin-bottom: var(--sisyphus-reserve); }
+    > .protyle-scroll { bottom: calc(var(--sisyphus-reserve) + 9px); }
+    > .sisyphus-review-margin {
+        inset: auto 16px 0;
+        height: var(--sisyphus-reserve);
+        border-top: 1px solid var(--b3-border-color);
+    }
+}
+.sisyphus-review-margin {
+    position: absolute;
+    box-sizing: border-box;
+    overflow: hidden;
+    z-index: 2;
+    user-select: text;
+}
+.sisyphus-review-toggle {
+    position: relative;
+    appearance: none;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--b3-theme-on-surface);
+    box-sizing: border-box;
+    width: 28px;
+    height: 26px;
+    border: 0;
+    border-radius: 6px;
+    margin: 7px auto;
+    padding: 5px;
+    cursor: pointer;
+    svg { width: 16px; height: 16px; fill: currentColor; }
+    &:hover { color: var(--b3-theme-on-background); background: var(--b3-list-hover); }
+    &:focus-visible { outline: 2px solid var(--b3-theme-primary); }
+    &[aria-expanded=true] { color: var(--b3-theme-on-primary); background: var(--b3-theme-primary); }
+    &:disabled { opacity: .36; cursor: default; }
+    &[data-review-marked]::after {
+        content: '';
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 6px;
+        height: 6px;
+        border: 1px solid var(--b3-theme-background);
+        border-radius: 50%;
+        background: #eba748;
+    }
+    &:is(:hover, :focus-visible):not(:disabled) {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+        .sisyphus-review-handle { display: grid; }
+    }
+}
+.sisyphus-review-handle {
+    position: fixed;
+    z-index: 210;
+    display: none;
+    place-items: center;
+    width: 21px;
+    height: 26px;
+    color: var(--b3-theme-on-primary);
+    background: var(--b3-theme-primary);
+    border-radius: 6px 0 0 6px;
+    box-shadow: inset -1px 0 #ffffff38;
+    &::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        transform: rotate(45deg);
+        border: solid currentColor;
+        border-width: 0 0 1.5px 1.5px;
+    }
+    &:hover { filter: brightness(1.12); }
+}
+.protyle-breadcrumb > .sisyphus-review-toggle { margin: 0 4px; flex: none; }
+@media print {
+    .sisyphus-review-margin, .sisyphus-review-toggle, .sisyphus-review-links, .sisyphus-round-changes { display: none !important; }
+    .protyle[data-sisyphus-review] > .protyle-content { padding-right: 0; margin-bottom: 0; }
+}

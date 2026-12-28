@@ -18,6 +18,7 @@ import type { SiYuanClient } from '../api/client';
 import type { PermissionManager } from '../core/permissions';
 import type { ToolCategory } from '../core/config';
 import { resolveSearchMethod } from '../core/normalize';
+import { readReviewThreads } from '../shared/note-review';
 import { stripSafetyFields } from '../core/write-safety-fields';
 import { collectPathSelectors, collectTargetSelectors, isRecord, sqlString, type StateProbe } from '../core/write-safety-records';
 import { toEditableMarkdownBlock } from '../tools/internal/kramdown-safe';
@@ -1999,9 +2000,34 @@ async function previewNotebookCreate(ctx: PreviewContext): Promise<BuilderResult
     };
 }
 
+async function previewAnnotationWrite(ctx: PreviewContext): Promise<BuilderResult> {
+    const id = ctx.string('id');
+    const documentID = ctx.string('documentID');
+    const attrs = ctx.liveBlock(documentID)?.attrs as Record<string, string> | undefined;
+    const thread = readReviewThreads(attrs ?? {}).find(t => t.id === ctx.args.reviewId && t.blockID === id);
+    const turn = thread?.turns[thread.turns.length - 1];
+    if (ctx.args.action === 'update' && typeof ctx.args.comment === 'string') {
+        return {targetIds: [documentID, id], changes: [{kind: 'annotation_update', id,
+            summary: 'Revise the pending annotation comment.', before: ctx.text(turn?.comment ?? ''), after: ctx.text(ctx.args.comment)}]};
+    }
+    const replacement = ctx.args.replacement;
+    return {
+        targetIds: [id, documentID],
+        risk: typeof replacement === 'string' ? ['overwrites_content'] : [],
+        changes: [{ kind: 'review_reply', id,
+            summary: typeof replacement === 'string' ? 'Replace the annotated selection and record the reply in the document.' : 'Record a reply to the annotation.',
+            reply: ctx.text(ctx.string('reply') ?? ''),
+            ...(ctx.string('model') ? { model: ctx.string('model') } : {}),
+            ...(typeof replacement === 'string' ? { before: ctx.text(turn?.quote ?? ''), after: ctx.text(replacement) } : {}) }],
+    };
+}
+
 const SPECIFIC_BUILDERS: Record<string, Builder> = {
     'block.update': previewBlockUpdate,
     'block.replace': previewBlockReplace,
+    'block.review_reply': previewAnnotationWrite,
+    'annotation.reply': previewAnnotationWrite,
+    'annotation.update': previewAnnotationWrite,
     'block.delete': previewBlockDelete,
     'block.move': previewBlockMove,
     'fs.write': previewFsWrite,

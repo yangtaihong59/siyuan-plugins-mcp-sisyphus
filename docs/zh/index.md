@@ -5,6 +5,10 @@ SiYuan Sisyphus MCP & CLI 在这个仓库里同时提供两种产物：
 - 一个内嵌 MCP Server 的思源插件
 - 一个独立 CLI：`siyuan-sisyphus`
 
+## 在原文旁，和 AI 一起改稿
+
+从 [笔记批注](./reference/tools/annotation.md) 开始。划出一句话，写下意见，把这一轮交给已连接的 Agent。回来点「对比」，在原段落查看增删，决定是否继续追问。插件 v0.8.0 和 CLI v0.4.0 都支持按轮处理批注。
+
 ## 选择你的入口
 
 ### 我要把它接到 AI 客户端
@@ -23,7 +27,7 @@ SiYuan Sisyphus MCP & CLI 在这个仓库里同时提供两种产物：
 - [快速开始](./getting-started/index.md)
 - [常见任务](./reference/common-tasks.md)
 
-适用于命令行单次调用，例如 `siyuan notebook list`。
+适用于命令行单次调用，例如 `siyuan-sisyphus notebook list`。
 
 ### 我要参与开发
 
@@ -43,7 +47,7 @@ SiYuan Sisyphus MCP & CLI 在这个仓库里同时提供两种产物：
 
 ## 这个项目包含什么
 
-- 14 个聚合工具，按 action 路由
+- 16 个聚合工具，按 action 路由
 - 笔记本级权限控制：`none`、`r`、`rw`、`rwd`
 - HTTP 和 stdio 两种传输模式
 - MCP 与 CLI 共用的一套核心实现

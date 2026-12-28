@@ -6,6 +6,8 @@
  */
 
 export { callAvTool, listAvTools, AV_VARIANTS } from './av';
+export { callAnnotationTool, listAnnotationTools, ANNOTATION_VARIANTS } from './annotation';
+export { callMemoryTool, listMemoryTools, MEMORY_VARIANTS } from './memory';
 export { callBlockTool, listBlockTools, BLOCK_VARIANTS } from './block';
 export { callDocumentTool, listDocumentTools, DOCUMENT_VARIANTS } from './document';
 export { callFileTool, listFileTools, FILE_VARIANTS } from './file';

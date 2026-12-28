@@ -13,6 +13,8 @@
 | `fs` | `ACTIONS_BY_CATEGORY.fs` | `tests/unit/tools/action-contract.test.ts` 对每个 action 做最小运行时契约调用 |
 | `notebook` | `ACTIONS_BY_CATEGORY.notebook` | `tests/unit/tools/action-contract.test.ts` 对每个 action 做最小运行时契约调用 |
 | `document` | `ACTIONS_BY_CATEGORY.document` | `tests/unit/tools/action-contract.test.ts` 对每个 action 做最小运行时契约调用 |
+| `memory` | `ACTIONS_BY_CATEGORY.memory` | 目录绑定、启动摘要和项目召回 |
+| `annotation` | `ACTIONS_BY_CATEGORY.annotation` | 批注读取、修改意见与回复的运行时契约 |
 | `block` | `ACTIONS_BY_CATEGORY.block` | `tests/unit/tools/action-contract.test.ts` 对每个 action 做最小运行时契约调用 |
 | `av` | `ACTIONS_BY_CATEGORY.av` | `tests/unit/tools/av.test.ts` 对每个 action 有直接调用覆盖 |
 | `search` | `ACTIONS_BY_CATEGORY.search` | `tests/unit/tools/action-contract.test.ts` 对每个 action 做最小运行时契约调用 |

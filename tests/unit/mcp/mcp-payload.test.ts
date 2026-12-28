@@ -23,7 +23,7 @@ describe('MCP progressive disclosure contract', () => {
         const instructions = buildServerInstructions(config).trim();
         const payload = JSON.stringify({ tools });
         const cost = calculateMcpInitialTokenCost(config);
-        expect(tools).toHaveLength(14);
+        expect(tools).toHaveLength(TOOL_CATEGORIES.filter(key => config[key].enabled).length);
         expect(cost.mcpInitialChars).toBe(instructions.length + payload.length);
         expect(instructions.length).toBeLessThan(4_000);
         expect(cost.mcpInitialChars).toBeLessThan(allActions ? 66_000 : 64_000);
@@ -86,7 +86,7 @@ describe('MCP progressive disclosure contract', () => {
         for (const tool of listAllTools(config)) {
             const mounted = tool.inputSchema as any;
             const collapsed = Object.entries(mounted.properties).filter(([, value]: [string, any]) =>
-                value.description?.includes('before constructing this nested value'));
+                value.description?.includes('Read action="help", topic="<action>"'));
             if (collapsed.length === 0) continue;
             for (const action of mounted.properties.action.enum) {
                 if (action === 'help') continue;

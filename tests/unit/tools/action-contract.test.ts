@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildDefaultToolConfig } from '@/core/config';
+import { joinedReviewAnchor, type ReviewAnchor } from '@/shared/note-review';
+import { callAnnotationTool, ANNOTATION_VARIANTS } from '@/tools/annotation';
 import { callBlockTool, BLOCK_VARIANTS } from '@/tools/block';
 import { callDocumentTool, DOCUMENT_VARIANTS } from '@/tools/document';
 import { callFileTool, FILE_VARIANTS } from '@/tools/file';
@@ -47,7 +49,15 @@ function createPermMgr() {
     };
 }
 
-function createContractClient() {
+const reviewDoc = '20261211000000-doc0001';
+const reviewBlock = '20261211000000-par0001';
+const reviewId = '20261211000000-rev0001';
+const round = '20261211000000-rnd0001';
+
+function createContractClient(anchor: ReviewAnchor = {quote: 'text', paragraph: 'text', start: 0}) {
+    const key = 'custom-sisyphus-review-' + reviewId;
+    let reviewAttrs = { [key]: encodeURIComponent(JSON.stringify({ id: reviewId, blockID: reviewBlock, state: 'pending',
+        turns: [{...anchor, comment:'Explain', round}] })) };
     let convertedHeading = false, convertedDocument = false;
     const src = "20261020000000-source1", dst = "20261020000001-target1", heading = "20261020000002-heading";
     return createMockClient({
@@ -69,6 +79,7 @@ function createContractClient() {
             }
             if (endpoint === '/api/query/sql') {
                 const stmt = String(body?.stmt ?? '');
+                if (stmt.includes(reviewDoc) || stmt.includes(reviewBlock)) return [{...docRow, id:stmt.includes(reviewBlock) ? reviewBlock : reviewDoc, root_id:reviewDoc}];
                 if (/SELECT COUNT\(\*\) AS total/.test(stmt)) return [{ total: 1 }];
                 if (stmt.includes('d.box AS __notebook')) return [{ ...docRow, notebook: 'nb-1', title: 'Doc 1', __notebook: 'nb-1', blockCount: 0, contentChars: 0, sameTitleCount: 1 }];
                 if (stmt.includes("type = 'd'")) {
@@ -123,6 +134,11 @@ function createContractClient() {
             if (endpoint === '/api/block/getBlocksWordCount') return { wordCount: 3 };
             if (endpoint === '/api/block/appendDailyNoteBlock') return [{ doOperations: [{ id: 'daily-block' }] }];
             if (endpoint === '/api/block/getDocsInfo') return [{ id: 'doc-1', name: 'Doc' }];
+            if (endpoint === '/api/attr/getBlockAttrs' && body?.id === reviewDoc) return reviewAttrs;
+            if (endpoint === '/api/transactions') {
+                const op = (body?.transactions as any[])?.[0]?.doOperations?.find(o => o.id === reviewDoc && o.action === 'setAttrs');
+                if (op) reviewAttrs = JSON.parse(op.data);
+            }
             if (endpoint === '/api/transactions') return body?.transactions ?? [];
             if (endpoint === '/api/attr/getBlockAttrs') return { memo: 'note' };
 
@@ -275,6 +291,8 @@ describe('tool action contract coverage', () => {
             { action: 'get_children', args: { action: 'get_children', id: 'doc-1' }, expectedEndpoint: '/api/block/getChildBlocks' },
             { action: 'transfer_references', args: { action: 'transfer_references', fromID: 'doc-1', toID: 'doc-2' }, expectedEndpoint: '/api/block/transferBlockRef' },
             { action: 'set_attrs', args: { action: 'set_attrs', id: 'doc-1', attrs: { memo: 'note' } }, expectedEndpoint: '/api/transactions' },
+            { action: 'review_list', args: {action:'review_list', documentID:reviewDoc}, expectedEndpoint:'/api/attr/getBlockAttrs' },
+            { action: 'review_reply', args: {action:'review_reply', documentID:reviewDoc, id:reviewBlock, reviewId, round, reply:'Explained'}, expectedEndpoint:'/api/transactions' },
             { action: 'get_attrs', args: { action: 'get_attrs', id: 'doc-1' }, expectedEndpoint: '/api/attr/getBlockAttrs' },
             { action: 'info', args: { action: 'info', id: 'doc-1' }, expectedEndpoint: '/api/block/getBlockInfo' },
             { action: 'breadcrumb', args: { action: 'breadcrumb', id: 'doc-1' }, expectedEndpoint: '/api/block/getBlockBreadcrumb' },
@@ -285,6 +303,50 @@ describe('tool action contract coverage', () => {
             { action: 'docs_info', args: { action: 'docs_info', id: 'doc-1' }, expectedEndpoint: '/api/block/getDocsInfo' },
         ]);
     });
+
+    it('covers every annotation action with its endpoint contract', async () => {
+        const target = {documentID: reviewDoc, id: reviewBlock, reviewId, round};
+        await runContracts('annotation', ANNOTATION_VARIANTS, callAnnotationTool, [
+            {action: 'list', args: {action: 'list', documentID: reviewDoc}, expectedEndpoint: '/api/attr/getBlockAttrs'},
+            {action: 'update', args: {action: 'update', ...target, comment: 'Clarify the source'}, expectedEndpoint: '/api/transactions'},
+            {action: 'reply', args: {action: 'reply', ...target, reply: 'Explained'}, expectedEndpoint: '/api/transactions'},
+        ]);
+    });
+
+    it('replies once to a structured selection and never writes the combined text into its first block', async () => {
+        const segments = [
+            {blockID: reviewBlock, paragraph: '说明：水位变化', start: 3, quote: '水位变化'},
+            {blockID: '20261211000000-head001', paragraph: '观测日期', start: 0, quote: '观测'},
+        ];
+        const client = createContractClient(joinedReviewAnchor(segments));
+        const permissions = createPermMgr();
+        const config = buildDefaultToolConfig().annotation;
+        const call: ToolCaller = callAnnotationTool;
+        const target = {documentID: reviewDoc, id: reviewBlock, reviewId, round};
+        const reply = {action: 'reply', ...target, reply: '收到', model: 'test-model'};
+        const denied = await call(client, {...reply, replacement: '替换'}, config, permissions);
+        expect(denied.isError).toBe(true);
+        expect(JSON.stringify(denied.content)).toContain('without replacement');
+        expect((await call(client, reply, config, permissions)).isError).not.toBe(true);
+        const list = await call(client, {action: 'list', documentID: reviewDoc, state: 'answered'}, config, permissions);
+        expect(parseResult(list).annotations).toMatchObject([{quote: '水位变化\n观测', segments, reply: '收到', model: 'test-model'}]);
+    });
+
+    it.each([['example/model-v2', 'example/model-v2'], [undefined, undefined]])(
+        'reads back a reply with the model supplied by its caller (%s)', async (model, expected) => {
+            const client = createContractClient();
+            const permissions = createPermMgr();
+            const config = buildDefaultToolConfig().annotation;
+            const call: ToolCaller = callAnnotationTool;
+            const target = {documentID: reviewDoc, id: reviewBlock, reviewId, round};
+            const result = await call(client, {action: 'reply', ...target, reply: 'Checked', model}, config, permissions);
+            expect(result.isError).not.toBe(true);
+            const list = await call(client, {action: 'list', documentID: reviewDoc, state: 'answered'}, config, permissions);
+            const [saved] = parseResult(list).annotations;
+            expect(saved.reply).toBe('Checked');
+            expect(saved.model).toBe(expected);
+        },
+    );
 
     it('covers every search action with a minimal endpoint contract', async () => {
         await runContracts('search', SEARCH_VARIANTS, callSearchTool as ToolCaller, [

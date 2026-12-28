@@ -1,9 +1,9 @@
 {
   "name": "siyuan-plugins-mcp-sisyphus",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "packageManager": "pnpm@9.15.9",
   "type": "module",
-  "description": "Let AI control your notes with a SiYuan MCP server that exposes 14 aggregated tools with action-level routing, including document timeline diff and official plugin tool bridging.",
+  "description": "Review and edit SiYuan notes with AI agents through an MCP server with inline annotations, revision comparisons and notebook permissions.",
   "repository": "https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus",
   "homepage": "https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus",
   "author": "Taihong Yang",

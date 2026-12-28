@@ -1,5 +1,5 @@
 import { renderAiLayoutGuide } from '../core/ai-layout-guide';
-import { formatDangerousActionsList, isDangerousAction, type ToolCategory } from '../core/config';
+import { formatDangerousActionsList, isDangerousAction, TOOL_CATEGORIES, type ToolCategory } from '../core/config';
 import { getActionSafetyPolicy } from '../core/write-safety-policy';
 import { WRITE_WORKFLOW_STEPS } from '../core/write-preflight';
 import {
@@ -19,6 +19,8 @@ import {
 import { renderChangelogResource } from '../core/changelog';
 import {
     AV_VARIANTS,
+    ANNOTATION_VARIANTS,
+    MEMORY_VARIANTS,
     BLOCK_VARIANTS,
     DOCUMENT_VARIANTS,
     EXTENSION_VARIANTS,
@@ -67,6 +69,8 @@ const VARIANTS_BY_CATEGORY: Record<ToolCategory, ActionVariant<string>[]> = {
     fs: FS_VARIANTS,
     notebook: NOTEBOOK_VARIANTS,
     document: DOCUMENT_VARIANTS,
+    annotation: ANNOTATION_VARIANTS,
+    memory: MEMORY_VARIANTS,
     block: BLOCK_VARIANTS,
     av: AV_VARIANTS,
     file: FILE_VARIANTS,
@@ -102,7 +106,7 @@ function renderToolOverview(): string {
     return [
         '# SiYuan MCP Tool Overview',
         '',
-        'This server exposes 14 aggregated tools. Use `fs` first for basic path-style notebook and document operations; advanced tools remain available for SiYuan-specific workflows.',
+        'This server exposes ' + TOOL_CATEGORIES.length + ' aggregated tools. Use `fs` first for basic path-style notebook and document operations; advanced tools remain available for SiYuan-specific workflows.',
         '',
         '## High-risk actions',
         '',

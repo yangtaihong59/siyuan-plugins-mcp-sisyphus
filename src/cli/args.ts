@@ -2,7 +2,7 @@ import minimist from 'minimist';
 
 import { CLI_COMMAND_ALIAS, PRIMARY_CLI_COMMAND } from '../shared/constants';
 
-export type Command = 'dispatch' | 'list' | 'help' | 'init' | 'config' | 'skill' | 'instances' | 'show-help' | 'version';
+export type Command = 'memory-hook' | 'dispatch' | 'list' | 'help' | 'init' | 'config' | 'skill' | 'instances' | 'show-help' | 'version';
 export type ConfigCommandAction = 'list' | 'get' | 'set' | 'use';
 export type SkillCommandAction = 'list' | 'read' | 'install' | 'uninstall';
 export type SkillBundle = 'cli' | 'mcp' | 'all';
@@ -11,6 +11,7 @@ export { PRIMARY_CLI_COMMAND, CLI_COMMAND_ALIAS } from '../shared/constants';
 
 export interface ParsedArgs {
     command: Command;
+    project?: string;
     tool?: string;
     action?: string;
     configAction?: ConfigCommandAction;
@@ -42,6 +43,7 @@ Commands:
   ${PRIMARY_CLI_COMMAND} <tool> <action> [--flag value ...]   Execute a SiYuan operation
   ${PRIMARY_CLI_COMMAND} list [tool]                          List tools or a tool's actions
   ${PRIMARY_CLI_COMMAND} help <tool> [action]                 Show terminal-friendly help
+  ${PRIMARY_CLI_COMMAND} memory-hook [--project <name>] [--dry-run]    Process a JSON event from stdin
   ${PRIMARY_CLI_COMMAND} init                                 Create ~/.siyuan-sisyphus/config.json
   ${PRIMARY_CLI_COMMAND} config <action> ...                  Manage saved SiYuan profiles
   ${PRIMARY_CLI_COMMAND} instances                            List running local SiYuan kernel APIs
@@ -51,7 +53,7 @@ Commands:
   ${PRIMARY_CLI_COMMAND} --version | -v                       Show version
 
 Tools:
-  fs, notebook, document, block, av, file, search, tag, timeline, system, flashcard, extension, mascot, feedback
+  fs, notebook, document, block, annotation, memory, av, file, search, tag, timeline, system, flashcard, extension, mascot, feedback
 
 Alias:
   ${CLI_COMMAND_ALIAS}                                         Same CLI, shorter command name
@@ -112,7 +114,7 @@ Flag naming:
 `;
 
 const GLOBAL_BOOLEAN = ['json', 'debug', 'help', 'version'];
-const TOP_LEVEL_COMMANDS = new Set(['init', 'help', 'list', 'config', 'skill', 'instances']);
+const TOP_LEVEL_COMMANDS = new Set(['memory-hook', 'init', 'help', 'list', 'config', 'skill', 'instances']);
 const GLOBAL_STRING = ['config', 'profile', 'url', 'token', 'bundle'];
 
 export function parseArgs(argv: string[]): ParsedArgs {
@@ -143,6 +145,13 @@ export function parseArgs(argv: string[]): ParsedArgs {
     }
     if (parsed.help) return blank('show-help');
     if (parsed.version) return blank('version');
+
+    if (first === 'memory-hook') {
+        return { ...blank('memory-hook'), project: parsed.project == null ? undefined :
+                minimist(argv, {string:['project']}).project,
+            dryRun: Boolean(parsed['dry-run']), configPath: parsed.config, profile: parsed.profile,
+            url: parsed.url, token: parsed.token };
+    }
 
     if (first === 'init') {
         return {

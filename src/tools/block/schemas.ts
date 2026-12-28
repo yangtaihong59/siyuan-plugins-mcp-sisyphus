@@ -2,6 +2,12 @@ import { z } from "zod";
 import { BLOCK_ACTIONS } from "../../core/config";
 import { ReplaceEditSchema as FsReplaceEditSchema } from "../internal/replace-schema";
 
+import { AnnotationListSchema, AnnotationReplySchema } from '../internal/annotation-schemas';
+
+// Compatibility with prompts copied by earlier versions of the review dock.
+export const ReviewListSchema = AnnotationListSchema.pick({documentID: true}).extend({action: z.literal('review_list')});
+export const ReviewReplySchema = AnnotationReplySchema.extend({action: z.literal('review_reply')});
+
 export const BlockActionSchema = z.enum(BLOCK_ACTIONS);
 
 export const BlockInsertSchema = z.object({

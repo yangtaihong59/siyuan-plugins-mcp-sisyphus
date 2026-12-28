@@ -9,6 +9,10 @@ import { SHA256_V1_CREDENTIAL_PATTERN } from '../shared/sha256-v1';
 
 import {
     callAvTool,
+    callAnnotationTool,
+    callMemoryTool,
+    listAnnotationTools,
+    listMemoryTools,
     callBlockTool,
     callDocumentTool,
     callExtensionTool,
@@ -49,6 +53,8 @@ const TOOL_TITLES: Record<ToolCategory, string> = {
     fs: 'SiYuan Filesystem',
     notebook: 'SiYuan Notebooks',
     document: 'SiYuan Documents',
+    annotation: 'SiYuan Note Annotations',
+    memory: 'SiYuan Personal Memory',
     block: 'SiYuan Blocks',
     av: 'SiYuan Databases',
     file: 'SiYuan Assets and Exports',
@@ -91,6 +97,8 @@ export const TOOL_REGISTRY: Record<ToolCategory, ToolModule> = {
     fs: { category: 'fs', listTools: listFsTools as ToolModule['listTools'], callTool: callFsTool as ToolModule['callTool'] },
     notebook: { category: 'notebook', listTools: listNotebookTools as ToolModule['listTools'], callTool: callNotebookTool as ToolModule['callTool'] },
     document: { category: 'document', listTools: listDocumentTools as ToolModule['listTools'], callTool: callDocumentTool as ToolModule['callTool'] },
+    annotation: { category: 'annotation', listTools: listAnnotationTools as ToolModule['listTools'], callTool: callAnnotationTool as ToolModule['callTool'] },
+    memory: { category: 'memory', listTools: listMemoryTools as ToolModule['listTools'], callTool: callMemoryTool as ToolModule['callTool'] },
     block: { category: 'block', listTools: listBlockTools as ToolModule['listTools'], callTool: callBlockTool as ToolModule['callTool'] },
     av: { category: 'av', listTools: listAvTools as ToolModule['listTools'], callTool: callAvTool as ToolModule['callTool'] },
     file: { category: 'file', listTools: listFileTools as ToolModule['listTools'], callTool: callFileTool as ToolModule['callTool'] },
@@ -131,10 +139,19 @@ export async function prepareAllTools(
 }
 
 export function listAllTools(config: ToolConfig, runtime?: OfficialMcpRuntime): ToolDescriptor[] {
+    // Do not advertise legacy review actions that the annotation gate will reject.
+    // Keep the stored block switches intact so re-enabling annotations restores them.
+    const { annotation, block } = config;
+    const visibleBlockActions = {
+        ...block.actions,
+        review_list: block.actions.review_list && annotation.enabled && annotation.actions.list,
+        review_reply: block.actions.review_reply && annotation.enabled && annotation.actions.reply,
+    };
+    const visible = { ...config, block: { ...block, actions: visibleBlockActions } };
     const tools = TOOL_CATEGORIES.flatMap((cat) => {
         const enabledDangerousAction = Object.entries(config[cat].actions)
             .some(([action, enabled]) => enabled && isDangerousAction(cat, action));
-        return listConfiguredToolsForCategory(cat, config, runtime).map((tool) => ({
+        return listConfiguredToolsForCategory(cat, visible, runtime).map((tool) => ({
             ...tool,
             title: tool.title ?? TOOL_TITLES[cat],
             outputSchema: tool.outputSchema ?? { ...GENERIC_TOOL_OUTPUT_SCHEMA },
@@ -150,6 +167,16 @@ export function listAllTools(config: ToolConfig, runtime?: OfficialMcpRuntime): 
             },
         }));
     });
+
+    if (annotation.allowReplacement === false) {
+        for (const tool of tools) {
+            if (tool.name !== 'block' && tool.name !== 'annotation') continue;
+            const properties = tool.inputSchema.properties as Record<string, unknown>;
+            if (!properties?.replacement) continue;
+            delete properties.replacement;
+            tool.description += '\nText edits are disabled in annotation replies. Omit replacement.';
+        }
+    }
 
     // Session-wide guidance (user rules, /AGENTS.md memory, strict-write flow)
     // lives once in server instructions instead of being repeated per tool.

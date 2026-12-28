@@ -159,6 +159,26 @@
       "existingScript": "tests/smoke/live-av-v2.cjs"
     },
     {
+      "id": "MEMORY-01",
+      "persona": "organizer",
+      "title": "记忆绑定与只读召回",
+      "minimumTier": "standard",
+      "gate": "isolated",
+      "actions": ["memory.boot", "memory.recall", "memory.projects", "memory.remember", "memory.summarize", "memory.update", "memory.link", "memory.review", "memory.approve", "memory.forget", "memory.restore"],
+      "oracle": "无项目只读核心，指定项目只加入对应资料，归档与待确认不返回",
+      "implementation": "planned"
+    },
+    {
+      "id": "BLOCK-REVIEW",
+      "persona": "organizer",
+      "title": "选区批注、AI 改写与逐条审阅",
+      "minimumTier": "standard",
+      "gate": "isolated",
+      "actions": ["annotation.list", "annotation.update", "annotation.reply", "block.review_list", "block.review_reply"],
+      "oracle": "提交后可读取目标引文，回复与实际修改同事务保存；过期原文拒绝写入，追问保留历史",
+      "implementation": "planned"
+    },
+    {
       "id": "BLOCK-02",
       "persona": "organizer",
       "title": "移动、折叠与块属性",

@@ -12,7 +12,7 @@ if (args.length && (args.length !== 2 || args[0] !== '--root')) {
 }
 const root = args.length ? path.resolve(args[1]) : fileURLToPath(new URL('../', import.meta.url));
 const server = await createServer({
-    root, configFile: false, server: { middlewareMode: true },
+    root, configFile: false, server: { middlewareMode: true, ws: false },
     resolve: { alias: { '@': path.join(root, 'src') } },
 });
 try {
@@ -38,7 +38,7 @@ try {
         for (const action of Object.keys(config[category].actions)) config[category].actions[action] = true;
     }
     console.log(JSON.stringify({
-        scope: '14 aggregated tools, default user rules, empty memory, no discovered extension tools or optional MCP Apps',
+        scope: TOOL_CATEGORIES.length + ' aggregated tools, default user rules, empty memory, no discovered extension tools or optional MCP Apps',
         estimate: 'ceil(serialized characters / 4); not a model tokenizer count',
         defaults, allStaticActions: measure(config),
     }, null, 2));

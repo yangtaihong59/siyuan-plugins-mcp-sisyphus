@@ -2,7 +2,7 @@
   "name": "siyuan-plugins-mcp-sisyphus",
   "author": "Taihong Yang",
   "url": "https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "minAppVersion": "2.9.0",
   "backends": [
     "all"
@@ -19,8 +19,8 @@
     "zh_CN": "思源 sisyphus MCP & CLI & GIT"
   },
   "description": {
-    "default": "Siyuan sisyphus enables AI Agents to operate your Siyuan with notebook-level permission control, covering most of Siyuan's functionality. Supports desktop、 docker、 mobile.",
-    "zh_CN": "让 AI Agent 操作你的思源，提供 MCP CLI 两种方式，支持笔记本级权限管控、覆盖SIYUAN绝大部分功能，支持思源的桌面、docker端、移动端。"
+    "default": "Review text with AI in SiYuan. Annotate passages on desktop, get replies and compare edits in place. MCP and CLI support notebook permissions on desktop, Docker and mobile.",
+    "zh_CN": "在思源桌面端划词批注，让 AI 逐条回复、修改，在原文对比差异。通过 MCP 和 CLI 连接思源，按笔记本控制权限，支持桌面、Docker 和移动端。"
   },
   "readme": {
     "default": "README.md",

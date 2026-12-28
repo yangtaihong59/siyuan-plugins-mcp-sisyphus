@@ -15,6 +15,8 @@ export const BLOCK_ACTION_SPECS = defineActionSpecs({
     get_children: { tier: 'basic', policy: read(), defaultEnabled: true },
     transfer_references: { tier: 'advanced', policy: mutation('manifest'), defaultEnabled: true },
     set_attrs: { tier: 'advanced', policy: mutation('state'), defaultEnabled: true },
+    review_list: { tier: 'basic', policy: read(), defaultEnabled: true },
+    review_reply: { tier: 'basic', policy: mutation('state'), defaultEnabled: true },
     get_attrs: { tier: 'basic', policy: read(), defaultEnabled: true },
     info: { tier: 'basic', policy: read(), defaultEnabled: true },
     breadcrumb: { tier: 'advanced', policy: read(), defaultEnabled: true },

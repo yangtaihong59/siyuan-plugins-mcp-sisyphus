@@ -29,6 +29,7 @@ export interface ToolHandlerContext {
     client: SiYuanClient;
     rawArgs: Record<string, unknown>;
     permMgr: PermissionManager;
+    categoryConfig?: CategoryToolConfig;
 }
 
 export type ToolActionHandler = (ctx: ToolHandlerContext) => Promise<ToolResult>;
@@ -139,7 +140,7 @@ export function defineTool<Action extends string>(options: DefineToolOptions<Act
                     );
                 }
 
-                return await handler({ client, rawArgs: normalizedArgs, permMgr });
+                return await handler({ client, rawArgs: normalizedArgs, permMgr, categoryConfig: config });
             } catch (error) {
                 return createErrorResult(error, { tool: name, action: normalizedAction ?? rawAction, rawArgs: normalizedArgs });
             }

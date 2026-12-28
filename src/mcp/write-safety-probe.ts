@@ -1,3 +1,5 @@
+import { loadToolConfigForExecution } from '../core/config';
+import { prepareMemoryWrite } from '../tools/memory/write';
 /*
  * Strict-write state probes: the pre/post-write state each mutation hashes,
  * plus semantic verification of the post-write readback. Coordinator-internal.
@@ -194,7 +196,13 @@ export async function probeCurrentState(
         selectors: collectStateSelectors(args),
     };
 
-    if (isRecord(precomputed?.conversion)) {
+    if (category === 'memory') {
+        await permMgr.reload();
+        const config = await loadToolConfigForExecution(client);
+        const plan = await prepareMemoryWrite(client, permMgr, config.memory, { ...args, action }, precomputed?.postWrite === true);
+        state.memory = plan.state;
+        targetIds = plan.targetIds;
+    } else if (isRecord(precomputed?.conversion)) {
         state.conversion = precomputed.conversion;
         const conversion = precomputed.conversion as Awaited<ReturnType<typeof prepareDocumentConversion>>;
         const ids = [conversion.source.documentId, conversion.target.documentId].filter(Boolean);

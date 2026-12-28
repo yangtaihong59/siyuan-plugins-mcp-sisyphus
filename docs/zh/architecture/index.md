@@ -11,6 +11,7 @@
 - [数据流](./data-flow.md)
 - [设计决策](./design-decisions.md)
 - [扩展点](./extension-points.md)
+- [个人记忆模块推进计划](./personal-memory.md)
 
 ## 建议阅读顺序
 

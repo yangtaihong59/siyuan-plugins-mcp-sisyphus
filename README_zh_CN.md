@@ -5,11 +5,11 @@
 <h1 align="center">SiYuan Sisyphus</h1>
 
 <p align="center">
-  <strong>让 AI 用好你的思源笔记：只在你允许的范围内操作，每一处改动都能检查和回退。</strong>
+  <strong>和 AI 一起改稿。你在思源里圈出原文、写下意见，再回到原文核对修改。</strong>
 </p>
 
 <p align="center">
-  思源笔记的 MCP 服务与 CLI：14 个聚合工具、笔记本级权限、<br>
+  思源笔记的 MCP 服务与 CLI：16 个聚合工具、笔记本级权限、<br>
   严格安全写入、类 Git 文档时间线与 MCP Apps 交互界面。
 </p>
 
@@ -28,18 +28,26 @@
 </p>
 
 <p align="center">
-  <img src="./assets/readme/hero_zh_CN.webp" width="900" alt="装有 Sisyphus 的思源：文件树中每个笔记本旁显示权限徽标，中间是 AI 刚整理过的周复盘，右侧文档 Diff 列出 AI 的改动">
+  <img src="./assets/readme/annotation-compare.png" width="900" alt="思源桌面端的两条批注。第一条把「清晨」改为「上午九点」，第二条保留正文，只解释水流的区别。">
 </p>
-<p align="center"><sub>AI 刚整理完一篇周复盘：文件树显示它能操作的范围，文档 Diff 列出它改了什么，猫猫报告最近一次工具调用。</sub></p>
+<p align="center"><sub>同一轮里，第一条改了时间，第二条只回答问题。正文只在改动处显示「对比」。</sub></p>
 
-> **最新版本 v0.7.2**：新增 `document export_single_html`，把笔记连同图片、公式和本地交互网页导出为单个离线 HTML；MCP 设置页新增 10 个热门客户端的配置预设。CLI 同步提升至 v0.3.1。更早的版本见[更新日志](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md)。
+> **最新版本 v0.8.0 · 在原文旁，和 AI 一起改稿**　[批注指南](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/zh/reference/tools/annotation.html) · [更新日志](https://github.com/yangtaihong59/siyuan-plugins-mcp-sisyphus/blob/main/CHANGELOG.md)
+
+「清晨，溪水比昨日高了十厘米。」观测记录写的是九点。你可以只划出「清晨」，在旁边写下「改成上午九点，方便明天对照」。
+
+1. **标出想改的地方。** 在思源桌面端划词，点「批注」写下意见。写好几条后，右键点铅笔，提交本轮批注。
+2. **把这一轮交给 Agent。** 从铅笔菜单复制指令，发给已连接 Sisyphus 的 Agent。它可以逐条署名回复，也可以在授权范围内直接替换选中的纯文本。
+3. **在原文看结果。** 点「对比」查看本轮增删。满意就点「接受」结束讨论，有疑问就点「再改」继续追问。
+
+想先听建议？在「功能管理 → MCP 批注工具」关闭「通过批注替换选中文字」。CLI v0.4.0 同步支持 `annotation`。
 
 ## 亮点
 
 - **笔记本级权限**：每个笔记本可设为 `none`、`r`、`rw` 或 `rwd`，删除、移动、替换等高风险动作另有独立开关。
 - **严格安全写入**：写入前校验目标的当前状态哈希，只提交一次并读回确认，不做盲目重试。
 - **为 AI 改动准备的文档时间线**：AI 动手前先建节点，随时与当前文档对比，可回退整篇文档或单个块。
-- **低上下文、广覆盖**：100 多项思源能力收敛为 14 个按 action 路由的工具，详细帮助和 Skill 按需加载。
+- **低上下文、广覆盖**：100 多项思源能力收敛为 15 个按 action 路由的工具，详细帮助和 Skill 按需加载。
 - **人类可读路径**：`fs` 支持 `/笔记本/项目/文档` 这样的路径，AI 不必理解块 ID 和文档树。
 - **MCP Apps**：闪卡复习、文档时间线和猫猫商店直接在对话里打开，最后一步由用户亲手完成。
 - **接入官方 MCP 生态**：`extension` 桥接思源官方 `/mcp`，其他插件注册的 Tool 会出现在同一个连接里。
@@ -67,6 +75,11 @@ siyuan-sisyphus document list-tree --notebook <id> --json
 本地、远程、Docker、HTTPS 和移动端的配置方式见[快速开始](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/zh/getting-started/)与[部署文档](https://yangtaihong59.github.io/siyuan-plugins-mcp-sisyphus/zh/getting-started/deployment.html)。
 
 ## 由你掌控
+
+<p align="center">
+  <img src="./assets/readme/hero_zh_CN.webp" width="900" alt="装有 Sisyphus 的思源：文件树中每个笔记本旁显示权限徽标，中间是 AI 刚整理过的周复盘，右侧文档 Diff 列出 AI 的改动">
+</p>
+<p align="center"><sub>AI 刚整理完一篇周复盘：文件树显示它能操作的范围，文档 Diff 列出它改了什么，猫猫报告最近一次工具调用。</sub></p>
 
 ### 笔记本权限
 

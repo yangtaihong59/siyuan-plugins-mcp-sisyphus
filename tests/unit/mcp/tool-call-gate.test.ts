@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildDefaultToolConfig } from '@/core/config';
 import { TIMELINE_APP_ACTION_TOOL_NAME } from '@/mcp/mcp-apps';
+import { listAllTools } from '@/mcp/tool-registry';
 import {
     isActionEnabled,
     planToolCall,
@@ -11,6 +12,29 @@ import {
 } from '@/mcp/tool-call-gate';
 
 describe('tool call gate', () => {
+    it('only advertises available annotation actions and restores legacy preferences', () => {
+        const config = buildDefaultToolConfig();
+        const mounted = () => Object.fromEntries(listAllTools(config).map(tool =>
+            [tool.name, tool.inputSchema.properties as Record<string, {enum?: string[]}>]));
+        config.annotation.allowReplacement = false;
+        const replies = mounted();
+        expect(replies.annotation.action.enum).toContain('reply');
+        expect(replies.annotation.replacement).toBeUndefined();
+        expect(replies.block.replacement).toBeUndefined();
+        config.annotation.enabled = false;
+        const disabled = mounted();
+        expect(disabled.annotation).toBeUndefined();
+        expect(disabled.block.action.enum).not.toContain('review_list');
+        expect(disabled.block.action.enum).not.toContain('review_reply');
+        config.annotation.enabled = config.annotation.allowReplacement = true;
+        config.block.actions.review_list = false;
+        const restored = mounted();
+        expect(restored.annotation.replacement).toBeDefined();
+        expect(restored.block.replacement).toBeDefined();
+        expect(restored.block.action.enum).toContain('review_reply');
+        expect(restored.block.action.enum).not.toContain('review_list');
+    });
+
     it('resolves aggregated tools, MCP App actions, and unknown names', () => {
         const config = buildDefaultToolConfig();
 
@@ -57,6 +81,30 @@ describe('tool call gate', () => {
     });
 
     describe('planToolCall', () => {
+        it.each([['annotation', 'reply'], ['block', 'review_reply']])(
+            'checks replacement permission before planning %s.%s, even with an earlier preflight',
+            (name, action) => {
+                const config = buildDefaultToolConfig();
+                config.block.actions.review_reply = true;
+                const request = (fields = {}) => planToolCall(name, {action, reply: 'Done', ...fields}, config, {appsEnabled: false});
+                expect(request({replacement: 'new'}).kind).toBe('tool');
+                config.annotation.allowReplacement = false;
+                expect(request().kind).toBe('tool');
+                for (const replacement of ['', 'new']) {
+                    for (const fields of [{}, {validateOnly: true}, {leaseId: 'prior'}]) {
+                        const result = request({...fields, replacement});
+                        expect(result.kind).toBe('rejected');
+                        expect(JSON.stringify(result)).toContain('Omit replacement');
+                    }
+                }
+                config.annotation.actions.reply = false;
+                expect(request().kind).toBe('rejected');
+                config.annotation.actions.reply = true;
+                config.annotation.enabled = false;
+                expect(request().kind).toBe('rejected');
+            },
+        );
+
         it('resolves action aliases before gating, so every transport accepts them', () => {
             const config = buildDefaultToolConfig();
             config.fs.actions.ls = true;
