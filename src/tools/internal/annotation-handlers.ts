@@ -7,7 +7,6 @@ import { locateReviewAnchor, replacedParagraph, reviewAttrs, type ReviewThread }
 import { ensurePermissionForDocumentId } from './context';
 import type { ToolActionHandler } from './define-tool';
 import { createJsonResult, createWriteSuccessResult } from './shared';
-import { applyUiRefresh } from './ui-refresh';
 import { AnnotationListSchema, AnnotationReplySchema, AnnotationUpdateSchema } from './annotation-schemas';
 
 type Element = DefaultTreeAdapterTypes.Element;
@@ -86,5 +85,6 @@ export const writeAnnotation: ToolActionHandler = async ({client, permMgr, rawAr
     } catch (error) {
         throw new WriteOutcomeUnknownError('/api/transactions', error);
     }
-    return applyUiRefresh(client, createWriteSuccessResult({ id, reviewId, round }), [{ type: 'reloadProtyle', id: documentID }]);
+    // SiYuan pushes the transaction to open editors. Reloading the document can interrupt typing.
+    return createWriteSuccessResult({ id, reviewId, round });
 };

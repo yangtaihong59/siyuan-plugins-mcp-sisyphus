@@ -755,7 +755,8 @@ function generatePlugin(model, existing = '') {
             const native = (NATIVE_OVERLAP[tool.name] ?? []).map((item) => `\`${item}\``).join('、') || '—';
             const notes = key === 'search.semantic' ? '数据外传/外部费用风险；最低 SiYuan v3.8.0'
                 : tool.name === 'extension' ? `动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 ${model.actions.length}`
-                    : endpoints.direct.length || endpoints.indirect.length || endpoints.fallback.length ? '业务端点；另经过权限/刷新/写安全/lifecycle 横切链' : '本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint';
+                    : tool.name === 'annotation' && action !== 'list' ? '业务端点；另经过权限/写安全/lifecycle 横切链；编辑器由思源事务更新'
+                        : endpoints.direct.length || endpoints.indirect.length || endpoints.fallback.length ? '业务端点；另经过权限/刷新/写安全/lifecycle 横切链' : '本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint';
             lines.push(`| \`${key}\` | ${formatEndpoints(endpoints.direct)} | ${formatEndpoints(endpoints.indirect)} | ${formatEndpoints(endpoints.fallback)} | \`${safety}\`${dangerous ? '；危险：协议确认' : ''} | ${native} | ${notes} |`);
         }
     }

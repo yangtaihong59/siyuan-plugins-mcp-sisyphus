@@ -99,8 +99,8 @@
 | `block.add_to_daily_note` | `/api/block/appendDailyNoteBlock`<br>`/api/block/prependDailyNoteBlock` | — | — | `mutation(none)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.docs_info` | `/api/block/getDocsInfo` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `annotation.list` | `/api/attr/getBlockAttrs` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `annotation.update` | `/api/attr/getBlockAttrs`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `annotation.reply` | `/api/attr/getBlockAttrs`<br>`/api/block/getBlockDOM`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
+| `annotation.update` | `/api/attr/getBlockAttrs`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/写安全/lifecycle 横切链；编辑器由思源事务更新 |
+| `annotation.reply` | `/api/attr/getBlockAttrs`<br>`/api/block/getBlockDOM`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/写安全/lifecycle 横切链；编辑器由思源事务更新 |
 | `memory.boot` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/block/getBlockKramdown` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.recall` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/search/semanticSearchBlock` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.projects` | — | — | — | `read` | `search`、`document`、`block` | 本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint |

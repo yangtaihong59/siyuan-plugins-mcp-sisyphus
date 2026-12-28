@@ -365,7 +365,7 @@ CLI **不启动 MCP server 进程**，而是直接 import `TOOL_REGISTRY`、`SiY
 
 ### UI 刷新
 
-- 修改笔记内容后应调用 `applyUiRefresh()`（`src/tools/internal/ui-refresh.ts`），它会通过思源 `/api/ui/*` API 触发界面刷新。
+- 修改笔记内容后通常调用 `applyUiRefresh()`（`src/tools/internal/ui-refresh.ts`），它会通过思源 `/api/ui/*` API 触发界面刷新。`annotation.reply` 与 `annotation.update` 由思源事务推送在原位更新编辑器。
 - UI 刷新**默认在所有模式下开启**（插件、stdio、HTTP、CLI）。思源后端通过 WebSocket 广播刷新指令给所有已连接的前端客户端（包括 Electron 桌面端和浏览器端）。
 - 刷新失败不会影响主操作结果，错误会被捕获并记录在响应的 `uiRefresh.partialFailure` 中。
 
