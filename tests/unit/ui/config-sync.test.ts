@@ -216,7 +216,7 @@ describe('setting and mcp config stay behaviorally aligned', () => {
         expect(source).toContain('eventBus.on("ws-main", this.handlePermissionTreeWebSocket as any)');
         expect(source).toContain('event?.detail?.cmd === "reloadFiletree"');
         expect(source).toContain('clearPermissionTreeIndicators(document)');
-        expect(source).toContain('this.permissionTree.disablePermissionTreeFeature();');
+        expect(source).toContain('this.permissionTree.disablePermissionTreeFeature()');
         expect(source).toContain('handlePermissionTreeBadgeClick');
         expect(source).toContain('getNextNotebookPermission(currentPermission)');
         expect(source).toContain('event.stopImmediatePropagation()');

@@ -1312,6 +1312,32 @@ describe('HTTP settings sync', () => {
         expect(document.querySelector('#sy-puppy-root')).toBeNull();
     });
 
+    const uiTeardown = [
+        ['permissionTree', 'disablePermissionTreeFeature'],
+        ['permissionTree', 'unregisterNewNotebookPermission'],
+        ['featureSettings', 'dispose'],
+        ['versionControl', 'unregisterVersionControlEvents'],
+        ['versionControl', 'unmountVersionControlDocks'],
+        ['puppy', 'unmountPuppy'],
+    ] as const;
+
+    it.each(uiTeardown)('stops HTTP and continues cleanup when %s.%s throws', async (feature, method) => {
+        const error = new Error('failed UI cleanup');
+        const components = plugin as any;
+        const methods = uiTeardown.map(([name, key]) => {
+            const cleanup = vi.spyOn(components[name], key);
+            if (name === feature && key === method) cleanup.mockImplementation(() => { throw error; });
+            return cleanup;
+        });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await expect(plugin.onunload()).resolves.toBeUndefined();
+
+        for (const cleanup of methods) expect(cleanup).toHaveBeenCalledTimes(1);
+        expect(launcherStop).toHaveBeenCalledTimes(1);
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('cleanup failed'), error);
+    });
+
     it('pushes updated settings into the mounted puppy component', async () => {
         delete (globalThis as any).window.siyuan.config.system.workspaceDir;
         loadData.mockImplementation(async key => key === 'puppySettings' ? {visible: true} : undefined);
