@@ -337,6 +337,40 @@ describe('HTTP settings sync', () => {
         expect(start).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['load', 'save'])('applies the first annotation toggle after the preference %s fails', async (operation) => {
+        const storage = operation === 'load' ? loadData : saveData;
+        storage.mockImplementation(async (name: string) => {
+            if (name === 'reviewFeatures') throw new Error('annotation preferences unavailable');
+        });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+
+        await plugin.onload();
+        expect(register).not.toHaveBeenCalled();
+        storage.mockResolvedValue(undefined);
+        const activate = () => plugin.featureSettings.changed(normalizeReviewPreferences({desktop: true}), buildDefaultToolConfig().annotation);
+        activate();
+        expect(register).toHaveBeenCalledTimes(1);
+
+        await plugin.onunload();
+        activate();
+        expect(register).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers annotation preferences on sync after a failed startup read', async () => {
+        loadData.mockImplementation(async (name: string) => {
+            if (name === 'reviewFeatures') throw new Error('annotation preferences unavailable');
+        });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const register = vi.spyOn((plugin as any).noteReview, 'register');
+        await plugin.onload();
+        expect(register).not.toHaveBeenCalled();
+
+        loadData.mockResolvedValue(undefined);
+        await plugin.featureSettings.reload();
+        expect(register).toHaveBeenCalledTimes(1);
+    });
+
     it('refreshes the dock and open settings from sync without restarting the worker or losing local changes', async () => {
         const stored: Record<string, unknown> = {};
         loadData.mockImplementation(async name => stored[name]);
