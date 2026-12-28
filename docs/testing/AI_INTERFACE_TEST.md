@@ -64,13 +64,14 @@ AI 在正式执行前必须先确认本轮模式：
 
 ## 3. 覆盖范围
 
-本手册覆盖以下 15 个聚合工具：
+本手册覆盖以下 16 个聚合工具：
 
 - `fs`
 - `notebook`
 - `document`
 - `block`
 - `annotation`
+- `memory`
 - `av`
 - `file`
 - `search`

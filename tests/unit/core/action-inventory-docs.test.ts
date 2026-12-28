@@ -6,6 +6,14 @@ import { ACTIONS_BY_CATEGORY, TOOL_CATEGORIES } from '@/core/config';
 import { TOOL_REGISTRY } from '@/mcp/tool-registry';
 
 describe('action inventory documentation contract', () => {
+    it('lists every registered category in the AI interface test guide', () => {
+        const guide = readFileSync(new URL('../../../docs/testing/AI_INTERFACE_TEST.md', import.meta.url), 'utf8');
+        const coverage = guide.match(/本手册覆盖以下 (\d+) 个聚合工具：([\s\S]*?)重点覆盖：/);
+        expect(Number(coverage?.[1])).toBe(TOOL_CATEGORIES.length);
+        const tools = [...(coverage?.[2] ?? '').matchAll(/^-\s+`([a-z_]+)`\s*$/gm)].map((match) => match[1]);
+        expect(tools.sort()).toEqual([...TOOL_CATEGORIES].sort());
+    });
+
     it('derives every static category and action count from the source registry', () => {
         const categories = Object.keys(ACTIONS_BY_CATEGORY);
         const staticActionTotal = Object.values(ACTIONS_BY_CATEGORY)
