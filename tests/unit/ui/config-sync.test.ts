@@ -212,7 +212,7 @@ describe('setting and mcp config stay behaviorally aligned', () => {
             .map((file) => readFileSync(resolve(process.cwd(), file), 'utf8'))
             .join('\n');
 
-        expect(source).toContain('this.permissionTree.syncPermissionTreeFeature();');
+        expect(source).toContain('this.permissionTree.syncPermissionTreeFeature()');
         expect(source).toContain('eventBus.on("ws-main", this.handlePermissionTreeWebSocket as any)');
         expect(source).toContain('event?.detail?.cmd === "reloadFiletree"');
         expect(source).toContain('clearPermissionTreeIndicators(document)');

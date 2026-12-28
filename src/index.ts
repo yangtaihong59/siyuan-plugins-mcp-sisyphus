@@ -34,6 +34,20 @@ import { VersionControlFeature } from "@/ui/plugin/version-control-feature";
 
 import { HttpServerLauncher, appendHttpLifecycleLog } from "@/ui/plugin/server-launcher";
 
+function logUiSetupFailure(feature: string, error: unknown): void {
+    const message = `${feature} setup failed`;
+    appendHttpLifecycleLog(`[plugin] ${message}: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[MCP] ${message}:`, error);
+}
+
+function setupUiFeature(feature: string, setup: () => void): void {
+    try {
+        setup();
+    } catch (error) {
+        logUiSetupFailure(feature, error);
+    }
+}
+
 export default class SiyuanMCP extends Plugin {
     private layoutReady = false;
     private lifetime = 0;
@@ -57,7 +71,7 @@ export default class SiyuanMCP extends Plugin {
     async onload() {
         const lifetime = ++this.lifetime;
         appendHttpLifecycleLog("[plugin] onload begin");
-        this.versionControl.registerVersionControlIcon();
+        setupUiFeature('Version control icon', () => this.versionControl.registerVersionControlIcon());
         this.permissionTree.registerNewNotebookPermission();
 
         const { config: normalized, warning } = await loadPersistedToolConfigState(this);
@@ -69,7 +83,11 @@ export default class SiyuanMCP extends Plugin {
         }
         await savePersistedToolConfig(normalized, this);
         if (lifetime !== this.lifetime) return;
-        await this.featureSettings.start(normalized.annotation);
+        try {
+            await this.featureSettings.start(normalized.annotation);
+        } catch (error) {
+            logUiSetupFailure('Annotation', error);
+        }
         if (lifetime !== this.lifetime) return;
         this.puppy.puppySettings = await loadPersistedPuppySettings(this);
         if (lifetime !== this.lifetime) return;
@@ -85,8 +103,8 @@ export default class SiyuanMCP extends Plugin {
         if (lifetime !== this.lifetime) return;
         this.permissionTree.permissionDisplaySettingsLoaded = true;
         appendHttpLifecycleLog(`[plugin] settings loaded: httpEnabled=${this.httpSettings.enabled} timelineEnabled=${this.versionControl.versionControlSettings.enabled}`);
-        this.versionControl.syncVersionControlFeature();
-        this.permissionTree.syncPermissionTreeFeature();
+        setupUiFeature('Version control', () => this.versionControl.syncVersionControlFeature());
+        setupUiFeature('Permission indicators', () => this.permissionTree.syncPermissionTreeFeature());
 
         const support = HttpServerLauncher.getSupportInfo();
         if (!support.supported) {
@@ -203,12 +221,16 @@ export default class SiyuanMCP extends Plugin {
 
     onLayoutReady() {
         this.layoutReady = true;
-        this.noteReview.layoutReady();
+        setupUiFeature('Annotation layout', () => this.noteReview.layoutReady());
         if (this.puppy.puppySettingsLoaded) {
             this.puppy.mountPuppy();
         }
-        if (this.versionControl.versionControlSettingsLoaded) this.versionControl.syncVersionControlFeature();
-        if (this.permissionTree.permissionDisplaySettingsLoaded) this.permissionTree.syncPermissionTreeFeature();
+        if (this.versionControl.versionControlSettingsLoaded) {
+            setupUiFeature('Version control', () => this.versionControl.syncVersionControlFeature());
+        }
+        if (this.permissionTree.permissionDisplaySettingsLoaded) {
+            setupUiFeature('Permission indicators', () => this.permissionTree.syncPermissionTreeFeature());
+        }
     }
 
     updatePuppyTestSettings(settings: PuppySettings) {

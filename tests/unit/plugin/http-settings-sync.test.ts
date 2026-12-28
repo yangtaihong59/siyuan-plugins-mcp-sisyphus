@@ -274,6 +274,39 @@ describe('HTTP settings sync', () => {
         expect(disable).toHaveBeenCalledTimes(2); // Initially off, then switched off again.
     });
 
+    it.each([
+        ['annotation registration', 'noteReview', 'register'],
+        ['version control icon', 'versionControl', 'registerVersionControlIcon'],
+        ['version control', 'versionControl', 'syncVersionControlFeature'],
+        ['permission badges', 'permissionTree', 'syncPermissionTreeFeature'],
+    ])('starts HTTP when %s setup throws', async (_label, feature, method) => {
+        const error = new Error('failed UI setup');
+        vi.spyOn((plugin as any)[feature], method).mockImplementation(() => { throw error; });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(HttpServerLauncher, 'getSupportInfo').mockReturnValue({ supported: true });
+        vi.spyOn(HttpServerLauncher, 'resolveServerScriptPath').mockReturnValue('/mock/mcp-server.cjs');
+        const start = vi.spyOn(HttpServerLauncher.prototype, 'start').mockResolvedValue(undefined);
+
+        await plugin.onload();
+
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('setup failed'), error);
+        expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts HTTP when saving annotation preferences fails', async () => {
+        const error = new Error('failed UI save');
+        saveData.mockImplementation(async (name) => { if (name === 'reviewFeatures') throw error; });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(HttpServerLauncher, 'getSupportInfo').mockReturnValue({ supported: true });
+        vi.spyOn(HttpServerLauncher, 'resolveServerScriptPath').mockReturnValue('/mock/mcp-server.cjs');
+        const start = vi.spyOn(HttpServerLauncher.prototype, 'start').mockResolvedValue(undefined);
+
+        await plugin.onload();
+
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('setup failed'), error);
+        expect(start).toHaveBeenCalledTimes(1);
+    });
+
     it('refreshes the dock and open settings from sync without restarting the worker or losing local changes', async () => {
         const stored: Record<string, unknown> = {};
         loadData.mockImplementation(async name => stored[name]);
@@ -410,6 +443,7 @@ describe('HTTP settings sync', () => {
         };
 
         vi.restoreAllMocks();
+        vi.spyOn(HttpServerLauncher.prototype, 'start').mockResolvedValue(undefined);
     });
 
     afterEach(() => {
