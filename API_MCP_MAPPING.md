@@ -4,7 +4,7 @@
 
 ## 当前基线
 
-- **16** 个聚合工具、**156** 个静态 action（不含隐式 `help`、MCP App 重复 action、`extension` 运行时动态 action）。
+- **16** 个聚合工具、**154** 个静态 action（不含隐式 `help`、MCP App 重复 action、`extension` 运行时动态 action）。
 - `src/api` wrapper 覆盖口径为 **153** 个唯一 `/api/*` 字面量：**152** 个有效，覆盖当前 **582** 个内核 API 路径的 **26.1%**；工具层直调另列，不混入该基线。
 - UI 设置页另有 **5** 个 UI-only 路径，不计入工具/API 覆盖率。
 - 唯一失效 wrapper：`/api/asset/setImageAlpha`（`src/api/file.ts`）；本轮仅记录，不删除。
@@ -17,7 +17,7 @@
 | `fs` | 9 | `rm`、`mv` | `document`、`block` |
 | `notebook` | 11 | `remove`、`set_permission` | `notebook` |
 | `document` | 20 | `remove`、`move` | `document`、`outline`、`dailynote` |
-| `block` | 23 | `delete`、`move` | `block`、`attr` |
+| `block` | 21 | `delete`、`move` | `block`、`attr` |
 | `annotation` | 3 | — | `block`、`attr` |
 | `memory` | 11 | `forget` | `search`、`document`、`block` |
 | `av` | 20 | `set_column_options`、`duplicate_rows`、`update_view`、`set_new_item_templates`、`create_from_template`、`configure_two_way_relation`、`configure_rollup`、`set_relation` | `database` |
@@ -90,8 +90,6 @@
 | `block.get_children` | `/api/block/getChildBlocks` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.transfer_references` | `/api/block/transferBlockRef` | — | — | `mutation(manifest)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.set_attrs` | `/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `block.review_list` | `/api/attr/getBlockAttrs` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `block.review_reply` | `/api/attr/getBlockAttrs`<br>`/api/block/getBlockDOM`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.get_attrs` | `/api/attr/getBlockAttrs` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.info` | `/api/block/getBlockInfo` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `block.breadcrumb` | `/api/block/getBlockBreadcrumb` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
@@ -103,14 +101,14 @@
 | `annotation.list` | `/api/attr/getBlockAttrs` | — | — | `read` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `annotation.update` | `/api/attr/getBlockAttrs`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `annotation.reply` | `/api/attr/getBlockAttrs`<br>`/api/block/getBlockDOM`<br>`/api/transactions` | — | — | `mutation(state)` | `block`、`attr` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `memory.boot` | `/api/query/sql`<br>`/api/filetree/getPathByID` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
+| `memory.boot` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/block/getBlockKramdown` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.recall` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/search/semanticSearchBlock` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.projects` | — | — | — | `read` | `search`、`document`、`block` | 本地逻辑、外部服务或静态分析无法可靠绑定；未猜测 endpoint |
 | `memory.remember` | `/api/filetree/createDocWithMd`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath` | — | — | `mutation(state)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.summarize` | `/api/filetree/createDocWithMd`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath` | — | — | `mutation(state)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.update` | `/api/block/updateBlock`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/block/getBlockKramdown`<br>`/api/query/sql` | — | — | `mutation(state)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.link` | `/api/block/appendBlock`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/block/getBlockKramdown` | — | — | `mutation(state)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `memory.review` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
+| `memory.review` | `/api/query/sql`<br>`/api/filetree/getPathByID`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath`<br>`/api/block/getBlockKramdown` | — | — | `read` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.approve` | `/api/filetree/moveDocsByID`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath`<br>`/api/block/getBlockKramdown`<br>`/api/block/getDocInfo`<br>`/api/filetree/listDocsByPath` | — | — | `mutation(structure)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.forget` | `/api/filetree/moveDocsByID`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath`<br>`/api/block/getBlockKramdown`<br>`/api/block/getDocInfo`<br>`/api/filetree/listDocsByPath` | — | — | `mutation(structure)`；危险：协议确认 | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `memory.restore` | `/api/filetree/moveDocsByID`<br>`/api/filetree/getPathByID`<br>`/api/sqlite/flushTransaction`<br>`/api/filetree/getHPathByID`<br>`/api/filetree/getIDsByHPath`<br>`/api/block/getBlockKramdown`<br>`/api/block/getDocInfo`<br>`/api/filetree/listDocsByPath` | — | — | `mutation(structure)` | `search`、`document`、`block` | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
@@ -186,9 +184,9 @@
 | `flashcard.review_card` | `/api/riff/reviewRiffCard`<br>`/api/riff/skipReviewRiffCard` | — | — | `mutation(state)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `flashcard.create_card` | `/api/riff/addRiffCards` | — | — | `mutation(none)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `flashcard.remove_card` | `/api/riff/removeRiffCards` | — | — | `mutation(state)`；危险：协议确认 | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
-| `extension.list` | `/mcp` | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 156 |
-| `extension.validate_package` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 156 |
-| `extension.diagnose_plugin_mcp` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 156 |
+| `extension.list` | `/mcp` | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 154 |
+| `extension.validate_package` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 154 |
+| `extension.diagnose_plugin_mcp` | — | — | — | `read` | `动态官方 MCP 工具` | 动态读取思源原生 MCP tools/list；运行时动态 action 不计入静态 154 |
 | `mascot.get_balance` | `external:Sisyphus service` | — | — | `read` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `mascot.shop` | `external:Sisyphus service` | — | — | `read` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
 | `mascot.buy` | `external:Sisyphus service` | — | — | `mutation(state)` | — | 业务端点；另经过权限/刷新/写安全/lifecycle 横切链 |
@@ -370,7 +368,7 @@
 ## 覆盖层级解释
 
 - **插件直接覆盖**：后端 API wrapper 或工具层直调，列于上表 153 项。
-- **由 extension 暴露原生工具**：运行时通过思源 `/mcp` 发现；动态 action 不纳入静态 156。
+- **由 extension 暴露原生工具**：运行时通过思源 `/mcp` 发现；动态 action 不纳入静态 154。
 - **仅内核内部使用**：当前内核路由存在，但没有插件后端字面量；不等同于适合暴露给 AI。
 - **不建议引入**：宿主管理、认证回调、任意文件/网络代理等能力，见人工候选区。
 

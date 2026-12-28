@@ -22,7 +22,7 @@ Open **Sisyphus → Features** and click a module name to expand its settings. C
 | Allow replies without edits to the passage | Under MCP annotation tools, keep Read and Reply on. Turn off Replace quoted text in replies. Disable Update comments as well to prevent changes to the comment itself. |
 | Annotate manually | Keep Note annotations on. Turn off MCP annotation tools. |
 
-Desktop review is independent of AI access. MCP annotation tools share settings with **Tool Settings** and cover the legacy aliases `block.review_list` and `block.review_reply`. If replacement is off, the entire request is rejected when it contains `replacement`. Omit that field to reply. Other tools retain their own switches and notebook permissions.
+Desktop review is independent of AI access. MCP annotation tools share settings with **Tool Settings**. If replacement is off, the entire request is rejected when it contains `replacement`. Omit that field to reply. Other tools retain their own switches and notebook permissions.
 
 ## Annotate, submit and compare
 

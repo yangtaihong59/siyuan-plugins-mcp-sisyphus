@@ -139,19 +139,10 @@ export async function prepareAllTools(
 }
 
 export function listAllTools(config: ToolConfig, runtime?: OfficialMcpRuntime): ToolDescriptor[] {
-    // Do not advertise legacy review actions that the annotation gate will reject.
-    // Keep the stored block switches intact so re-enabling annotations restores them.
-    const { annotation, block } = config;
-    const visibleBlockActions = {
-        ...block.actions,
-        review_list: block.actions.review_list && annotation.enabled && annotation.actions.list,
-        review_reply: block.actions.review_reply && annotation.enabled && annotation.actions.reply,
-    };
-    const visible = { ...config, block: { ...block, actions: visibleBlockActions } };
     const tools = TOOL_CATEGORIES.flatMap((cat) => {
         const enabledDangerousAction = Object.entries(config[cat].actions)
             .some(([action, enabled]) => enabled && isDangerousAction(cat, action));
-        return listConfiguredToolsForCategory(cat, visible, runtime).map((tool) => ({
+        return listConfiguredToolsForCategory(cat, config, runtime).map((tool) => ({
             ...tool,
             title: tool.title ?? TOOL_TITLES[cat],
             outputSchema: tool.outputSchema ?? { ...GENERIC_TOOL_OUTPUT_SCHEMA },
@@ -168,9 +159,9 @@ export function listAllTools(config: ToolConfig, runtime?: OfficialMcpRuntime): 
         }));
     });
 
-    if (annotation.allowReplacement === false) {
+    if (config.annotation.allowReplacement === false) {
         for (const tool of tools) {
-            if (tool.name !== 'block' && tool.name !== 'annotation') continue;
+            if (tool.name !== 'annotation') continue;
             const properties = tool.inputSchema.properties as Record<string, unknown>;
             if (!properties?.replacement) continue;
             delete properties.replacement;

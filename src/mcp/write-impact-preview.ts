@@ -2025,7 +2025,6 @@ async function previewAnnotationWrite(ctx: PreviewContext): Promise<BuilderResul
 const SPECIFIC_BUILDERS: Record<string, Builder> = {
     'block.update': previewBlockUpdate,
     'block.replace': previewBlockReplace,
-    'block.review_reply': previewAnnotationWrite,
     'annotation.reply': previewAnnotationWrite,
     'annotation.update': previewAnnotationWrite,
     'block.delete': previewBlockDelete,

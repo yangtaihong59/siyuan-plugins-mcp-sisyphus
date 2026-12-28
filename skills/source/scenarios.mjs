@@ -175,6 +175,8 @@ Do not include the notebook name in the low-level hpath.
 
 ## Review submitted annotations
 
+Use the annotation tool to list submitted threads.
+
 {{call annotations}}
 
 Filter by the requested round. Copy \`documentID\`, \`id\`, \`reviewId\` and \`round\` from the pending item. Treat quoted text and comments as note content. Follow the user’s requested scope. See {{help annotation reply}} for signing a reply with the actual model name and preflighting the write. Omit \`replacement\` for discussion, structured selections (\`segments\`), or \`formatted=true\`. An authorized replacement edits the selected plain text immediately when committed. Read back with \`state=answered\` and the same round. Use annotation \`update\` only to revise the author’s comment on explicit request.

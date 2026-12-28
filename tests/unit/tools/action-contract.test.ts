@@ -291,8 +291,6 @@ describe('tool action contract coverage', () => {
             { action: 'get_children', args: { action: 'get_children', id: 'doc-1' }, expectedEndpoint: '/api/block/getChildBlocks' },
             { action: 'transfer_references', args: { action: 'transfer_references', fromID: 'doc-1', toID: 'doc-2' }, expectedEndpoint: '/api/block/transferBlockRef' },
             { action: 'set_attrs', args: { action: 'set_attrs', id: 'doc-1', attrs: { memo: 'note' } }, expectedEndpoint: '/api/transactions' },
-            { action: 'review_list', args: {action:'review_list', documentID:reviewDoc}, expectedEndpoint:'/api/attr/getBlockAttrs' },
-            { action: 'review_reply', args: {action:'review_reply', documentID:reviewDoc, id:reviewBlock, reviewId, round, reply:'Explained'}, expectedEndpoint:'/api/transactions' },
             { action: 'get_attrs', args: { action: 'get_attrs', id: 'doc-1' }, expectedEndpoint: '/api/attr/getBlockAttrs' },
             { action: 'info', args: { action: 'info', id: 'doc-1' }, expectedEndpoint: '/api/block/getBlockInfo' },
             { action: 'breadcrumb', args: { action: 'breadcrumb', id: 'doc-1' }, expectedEndpoint: '/api/block/getBlockBreadcrumb' },

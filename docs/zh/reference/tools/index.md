@@ -33,7 +33,7 @@
 - `fs`: ls, tree, read, write, replace, rm, mv, reorder, search
 - `notebook`: list, create, set_open_state, remove, rename, get_conf, set_conf, set_icon, get_permissions, set_permission, get_child_docs
 - `document`: create, lookup, ensure_link_targets, rename, remove, move, reorder, get_child_blocks, get_child_docs, set_attr, list_tree, search_docs, get_doc, get_outline, create_daily_note, duplicate, heading_to_doc, doc_to_heading
-- `block`: insert, prepend, append, update, replace, delete, move, set_fold_state, get_kramdown, batch_kramdown, get_children, transfer_references, set_attrs, get_attrs, review_list, review_reply, info, breadcrumb, dom, recent_updated, word_count, add_to_daily_note, docs_info
+- `block`: insert, prepend, append, update, replace, delete, move, set_fold_state, get_kramdown, batch_kramdown, get_children, transfer_references, set_attrs, get_attrs, info, breadcrumb, dom, recent_updated, word_count, add_to_daily_note, docs_info
 - `memory`: boot, recall, projects, remember, summarize, update, link, review, approve, forget, restore
 - `annotation`: list, update, reply
 - `av`: search, get, query, create, add_rows, remove_rows, add_column, remove_column, set_cells, set_column_options, duplicate_rows, duplicate, add_view, update_view, set_new_item_templates, create_from_template, configure_two_way_relation, configure_rollup, set_relation

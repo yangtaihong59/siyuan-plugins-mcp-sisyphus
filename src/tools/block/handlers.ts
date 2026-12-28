@@ -1,4 +1,3 @@
-import { listAnnotations, writeAnnotation } from '../internal/annotation-handlers';
 import { availableReadSteps, databaseReadSteps, kramdownDatabases } from '../internal/read-guidance';
 import type { SiYuanClient } from '../../api/client';
 import { SiYuanRequestError } from '../../api/errors';
@@ -910,8 +909,6 @@ export const BLOCK_ACTION_HANDLERS: Record<BlockAction, BlockActionHandler> = {
     append: handleAppend,
     update: handleUpdate,
     replace: handleReplace,
-    review_list: listAnnotations,
-    review_reply: writeAnnotation,
     delete: handleDelete,
     move: handleMove,
     set_fold_state: handleSetFoldState,

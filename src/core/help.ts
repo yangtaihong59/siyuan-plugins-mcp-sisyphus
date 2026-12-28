@@ -225,8 +225,6 @@ export const DOCUMENT_ACTION_HINTS: Partial<Record<DocumentAction, string>> = {
 };
 
 export const BLOCK_ACTION_HINTS: Partial<Record<BlockAction, string>> = {
-    review_list: 'Read pending author annotations for a document. Each item includes id (first block), reviewId, round, selected quote, paragraph and prior turns. Use review_reply to handle it.',
-    review_reply: 'Copy documentID, id, reviewId and round from review_list. Supply reply, the model name or ID in model when available, and optional plain-text replacement of the selected quote. Omit replacement for segments or formatted=true. The edit and reply are saved together.',
     insert: 'nextID inserts BEFORE that block; previousID inserts AFTER that block. Provide at least one of nextID, previousID, or parentID. Returns a slim success object with the created block ID. Use #tag# syntax in markdown when you want SiYuan to register a real tag.',
     prepend: 'parentID can be either a document ID or block ID; behavior differs. A heading cannot be a parent: to add content under a heading use block insert with previousID (the heading, or the last block of its section). Returns a slim success object with the created block ID. Use #tag# syntax in markdown when you want SiYuan to register a real tag.',
     append: 'parentID can be either a document ID or block ID; behavior differs. A heading cannot be a parent (SiYuan rejects it): to add content under a heading use block insert with previousID = the last block of that section (or the heading itself to put it first). Returns a slim success object with the created block ID. Prefer append when you need to add multi-line markdown, tables, or multiple new blocks. Use #tag# syntax in markdown when you want SiYuan to register a real tag.',
