@@ -46,6 +46,28 @@ describe('cli/render', () => {
         if (stderrTTY) Object.defineProperty(process.stderr, 'isTTY', stderrTTY);
     });
 
+    it.each([
+        ['a'.repeat(118) + '😀tail', 'a'.repeat(118) + '…', -1000001],
+        ['a'.repeat(117) + '😀tail', 'a'.repeat(117) + '😀…', 999999],
+        ['a'.repeat(119) + '😀tail', 'a'.repeat(119) + '…', 1000000],
+        ['a'.repeat(118) + '😀', 'a'.repeat(118) + '😀', 1000001],
+        ['a'.repeat(120), 'a'.repeat(120), -1],
+        ['a'.repeat(121), 'a'.repeat(119) + '…', 0],
+        ['a'.repeat(1000), 'a'.repeat(119) + '…', 1000000000],
+        ['ab😀', 'ab😀', 42],
+    ])('truncates rendered names without splitting a code point', (name, expected, count) => {
+        const io = captureStdIO();
+        try {
+            const result: ToolResult = {
+                content: [{ type: 'text', text: JSON.stringify([{ name, count }]) }],
+            };
+            expect(renderToolResult(result, { json: false, debug: false })).toBe(0);
+            expect(io.stdout).toBe(`• 1 item\n\nItems\n  • Name: ${expected} · Count: ${count}\n`);
+        } finally {
+            io.restore();
+        }
+    });
+
     it('keeps --json output compact for script usage', () => {
         const io = captureStdIO();
         const result: ToolResult = {

@@ -849,7 +849,13 @@ function formatScalar(value: unknown): string {
 
 function truncate(value: string, max = 120): string {
     if (value.length <= max) return value;
-    return `${value.slice(0, max - 1)}…`;
+    let end = max - 1;
+    const last = value.charCodeAt(end - 1);
+    const next = value.charCodeAt(end);
+    if (last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+        end--;
+    }
+    return `${value.slice(0, end)}…`;
 }
 
 function indentBlock(value: string, spaces: number): string {
